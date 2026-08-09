@@ -34,7 +34,7 @@ enable_copr() {
 }
 
 enable_copr lionheartp/Hyprland lionheartp:Hyprland \
-  "hyprland aquamarine hyprcursor hyprgraphics hyprlang hyprutils hyprwire hyprtoolkit hyprpicker hyprsunset hyprland-guiutils xdg-desktop-portal-hyprland quickshell"
+  "hyprland aquamarine hyprcursor hyprgraphics hyprlang hyprutils hyprwire hyprtoolkit hyprpicker hyprsunset hyprland-guiutils xdg-desktop-portal-hyprland quickshell uwsm gpu-screen-recorder"
 
 enable_copr agaspar/omedora-4 agaspar:omedora-4 \
   "mise starship usage tensaku omacut omawrite hyprland-preview-share-picker lazygit lazydocker python3-terminaltexteffects omedora-nerd-fonts"
