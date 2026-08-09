@@ -66,18 +66,23 @@ fi
 if built omacalc "$OMACALC_VERSION"; then
   echo "  omacalc $OMACALC_VERSION already built"
 else
-  dnf -y install cmake gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel >/dev/null
+  # omacalc is qmake-based (omacalc.pro), not CMake, and ships its own build
+  # script. qmake6 comes from qt6-qtbase-devel.
+  dnf -y install gcc-c++ make qt6-qtbase-devel qt6-qtdeclarative-devel >/dev/null
   tmp="$(mktemp -d)"
   curl -fsSL --retry 3 \
     "https://github.com/omacom-io/omacalc/archive/refs/tags/v${OMACALC_VERSION}.tar.gz" \
     -o "$tmp/src.tar.gz"
   tar -xzf "$tmp/src.tar.gz" -C "$tmp"
-  src="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -1)"
-  cmake -S "$src" -B "$tmp/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
-  cmake --build "$tmp/build" --parallel >/dev/null
-  built_bin="$(find "$tmp/build" -type f -name omacalc -perm -u+x | head -1)"
-  [[ -n $built_bin ]] || {
-    echo "Error: omacalc built but no omacalc binary was produced" >&2
+  src="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d -name 'omacalc-*' | head -1)"
+  [[ -n $src ]] || {
+    echo "Error: omacalc source directory not found after extraction" >&2
+    exit 1
+  }
+  sh "$src/bin/build" >/dev/null
+  built_bin="$src/build/omacalc"
+  [[ -x $built_bin ]] || {
+    echo "Error: omacalc built but no binary at $built_bin" >&2
     exit 1
   }
   install -m 0755 "$built_bin" "$BIN_DIR/omacalc"
