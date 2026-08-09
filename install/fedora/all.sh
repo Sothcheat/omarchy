@@ -1,0 +1,5 @@
+run_logged "$OMARCHY_INSTALL/fedora/repos.sh"
+run_logged "$OMARCHY_INSTALL/fedora/packages.sh"
+run_logged "$OMARCHY_INSTALL/fedora/vendor.sh"
+run_logged "$OMARCHY_INSTALL/fedora/source-build.sh"
+run_logged "$OMARCHY_INSTALL/fedora/blocked.sh"

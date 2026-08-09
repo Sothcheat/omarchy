@@ -1,0 +1,65 @@
+#!/bin/bash
+
+# omarchy:summary=Install the Omarchy package set on Fedora
+# omarchy:group=setup
+# omarchy:requires-sudo=true
+# omarchy:examples=omarchy setup packages
+
+set -euo pipefail
+
+usage() {
+  cat <<USAGE
+Usage: omarchy setup packages
+
+Installs the Fedora translation of install/omarchy-base.packages, plus the
+vendored and source-built packages Fedora does not carry.
+
+On Arch this step has no counterpart in the repository: the ISO pacstraps
+omarchy-base.packages before any install/ script runs. Fedora has no such
+builder, so the port supplies it here. See install-map.md.
+
+Run this before 'omarchy setup system'.
+
+Exits non-zero if any package from the manifest has no Fedora path; see
+install/fedora/blocked.packages.
+USAGE
+}
+
+while (($#)); do
+  case "$1" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
+if ((EUID != 0)); then
+  echo "Error: must run as root (use sudo)" >&2
+  exit 1
+fi
+
+if [[ ! -r /etc/fedora-release ]]; then
+  echo "Error: this installer targets Fedora; /etc/fedora-release not found" >&2
+  exit 1
+fi
+
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+export OMARCHY_INSTALL="${OMARCHY_INSTALL:-$OMARCHY_PATH/install}"
+export OMARCHY_INSTALL_LOG_FILE="${OMARCHY_INSTALL_LOG_FILE:-/var/log/omarchy-install.log}"
+# Upstream logs to a file because the ISO captures it. Standalone runs want the
+# output where the operator can see it.
+export OMARCHY_LOG_TO_STDOUT="${OMARCHY_LOG_TO_STDOUT:-1}"
+export PATH="$OMARCHY_PATH/bin:$PATH"
+
+source "$OMARCHY_INSTALL/helpers/logging.sh"
+start_install_log
+
+source "$OMARCHY_INSTALL/fedora/all.sh"
+
+stop_install_log

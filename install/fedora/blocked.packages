@@ -1,0 +1,8 @@
+# Packages from omarchy-base.packages with no Fedora path.
+# See manifest-fedora.md for evidence. The installer reports these and exits non-zero.
+
+expac
+gnome-themes-extra
+kernel-modules-hook
+pacman-contrib
+yay
