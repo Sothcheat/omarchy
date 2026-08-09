@@ -18,6 +18,13 @@ BIN_DIR="/usr/local/bin"
 OPT_DIR="/opt"
 FONT_DIR="/usr/share/fonts/ia-writer"
 
+# A minimal Fedora install (@core) ships neither tar nor fontconfig, and this
+# step needs both. packages.sh installs fontconfig, but tar is not in Omarchy's
+# package set at all -- Arch's base group provides it implicitly.
+for tool in tar:tar fc-cache:fontconfig; do
+  command -v "${tool%%:*}" >/dev/null || dnf -y install "${tool##*:}" >/dev/null
+done
+
 install -d "$BIN_DIR" "$OPT_DIR"
 
 fetch() {

@@ -12,6 +12,8 @@ OMACALC_VERSION="0.2.2"
 BIN_DIR="/usr/local/bin"
 STAMP_DIR="/usr/local/share/omarchy-vendor"
 
+command -v tar >/dev/null || dnf -y install tar >/dev/null
+
 install -d "$BIN_DIR" "$STAMP_DIR"
 
 built() {
