@@ -67,31 +67,41 @@ install_tarball_app() {
 
   local tmp
   tmp="$(mktemp -d)"
+  install -d "$tmp/x"
   fetch "$url" "$tmp/archive.tar.gz" || {
     echo "Error: failed to download $name from $url" >&2
     rm -rf "$tmp"
     exit 1
   }
-  tar -xzf "$tmp/archive.tar.gz" -C "$tmp"
+  tar -xzf "$tmp/archive.tar.gz" -C "$tmp/x"
 
-  local extracted
-  extracted="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -1)"
-  [[ -n $extracted ]] || {
-    echo "Error: $name archive contained no directory" >&2
+  # Archives differ: some wrap everything in a single top-level directory,
+  # others unpack their contents flat. Only unwrap when there is exactly one
+  # top-level entry and it is a directory.
+  local root entries
+  mapfile -t entries < <(find "$tmp/x" -mindepth 1 -maxdepth 1)
+  if ((${#entries[@]} == 1)) && [[ -d ${entries[0]} ]]; then
+    root="${entries[0]}"
+  else
+    root="$tmp/x"
+  fi
+
+  # Locate the binary by name anywhere in the tree rather than assuming a path.
+  local found
+  found="$(find "$root" -type f -name "$binary_path" | head -1)"
+  [[ -n $found ]] || {
+    echo "Error: $name binary '$binary_path' not found in archive" >&2
     rm -rf "$tmp"
     exit 1
   }
 
   rm -rf "${OPT_DIR:?}/$name"
-  mv "$extracted" "$OPT_DIR/$name"
+  mv "$root" "$OPT_DIR/$name"
   rm -rf "$tmp"
 
-  if [[ -x $OPT_DIR/$name/$binary_path ]]; then
-    ln -sfn "$OPT_DIR/$name/$binary_path" "$BIN_DIR/$name"
-  else
-    echo "Error: $name binary not found at $OPT_DIR/$name/$binary_path" >&2
-    exit 1
-  fi
+  local relative="${found#"$root"/}"
+  chmod +x "$OPT_DIR/$name/$relative"
+  ln -sfn "$OPT_DIR/$name/$relative" "$BIN_DIR/$name"
 
   printf '%s' "$version" >"$stamp"
   echo "  $name $version installed"
