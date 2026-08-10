@@ -9,7 +9,6 @@ set -euo pipefail
 HERDR_VERSION="0.8.0"
 CLIAMP_VERSION="1.62.0"
 AETHER_VERSION="4.28.1"
-LOCALSEND_VERSION="1.17.0"
 OBSIDIAN_VERSION="1.13.4"
 TRY_VERSION="1.8.1"
 UFW_DOCKER_VERSION="251123"
@@ -129,10 +128,6 @@ install_binary try \
 install_binary ufw-docker \
   "https://raw.githubusercontent.com/chaifeng/ufw-docker/${UFW_DOCKER_VERSION}/ufw-docker" \
   "$UFW_DOCKER_VERSION"
-
-install_tarball_app localsend \
-  "https://github.com/localsend/localsend/releases/download/v${LOCALSEND_VERSION}/LocalSend-${LOCALSEND_VERSION}-linux-x86-64.tar.gz" \
-  "$LOCALSEND_VERSION" "localsend_app"
 
 install_tarball_app obsidian \
   "https://github.com/obsidianmd/obsidian-releases/releases/download/v${OBSIDIAN_VERSION}/obsidian-${OBSIDIAN_VERSION}.tar.gz" \

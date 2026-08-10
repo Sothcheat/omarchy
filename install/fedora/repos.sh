@@ -39,9 +39,6 @@ enable_copr lionheartp/Hyprland lionheartp:Hyprland \
 enable_copr agaspar/omedora-4 agaspar:omedora-4 \
   "mise starship usage tensaku omacut omawrite hyprland-preview-share-picker lazygit lazydocker python3-terminaltexteffects omedora-nerd-fonts"
 
-enable_copr lecris/moonlight lecris:moonlight \
-  "moonlight-qt"
-
 dnf -y makecache >/dev/null
 
 echo "Repositories enabled and pinned."

@@ -2,6 +2,8 @@
 # One Fedora package name per line. Generated from manifest-fedora.md.
 # Renames, COPR sources and exclusions are documented there.
 
+ImageMagick
+NetworkManager
 alsa-utils
 avahi
 bash-completion
@@ -57,7 +59,6 @@ hyprland-guiutils
 hyprland-preview-share-picker
 hyprpicker
 hyprsunset
-ImageMagick
 imv
 inotify-tools
 inxi
@@ -77,13 +78,11 @@ man-db
 mariadb-connector-c
 mise
 moby-engine
-moonlight-qt
 mpv
 mpv-mpris
 nautilus
 nautilus-python
 neovim
-NetworkManager
 nss-mdns
 obs-studio
 omacut
@@ -108,6 +107,7 @@ socat
 starship
 sushi
 system-config-printer
+tar
 tensaku
 tesseract
 tesseract-langpack-eng
