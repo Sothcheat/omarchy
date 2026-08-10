@@ -46,7 +46,14 @@ while IFS=: read -r username _ uid _ _ home _; do
   # A Fedora kickstart creates the user before Omarchy is installed, so
   # without this the user looks "existing" to Omarchy and is told there are
   # dozens of pending migrations on first login.
-  cp -a "$SKEL_DIR/." "$home/"
-  chown -R "$username":"$username" "$home/.config" "$home/.local"
+  #
+  # Copy entry by entry rather than `cp -a $SKEL_DIR/. $home/`: that form
+  # applies /etc/skel's own ownership and mode to $home itself, leaving the
+  # user's home directory owned by root.
+  for entry in "$SKEL_DIR"/.[!.]* "$SKEL_DIR"/*; do
+    [[ -e $entry ]] || continue
+    cp -a "$entry" "$home/"
+    chown -R "$username":"$username" "$home/${entry##*/}"
+  done
   echo "Seeded existing user '$username' from /etc/skel"
 done < /etc/passwd
