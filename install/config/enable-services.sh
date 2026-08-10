@@ -3,7 +3,11 @@
 systemctl enable cups.service
 systemctl enable cups-browsed.service
 systemctl enable avahi-daemon.service
-systemctl enable linux-modules-cleanup.service
+# linux-modules-cleanup.service comes from kernel-modules-hook, which keeps the
+# running kernel's modules alive when pacman replaces the kernel package in
+# place. Fedora does not have that problem: dnf keeps previous kernels
+# installed (installonly_limit), so /lib/modules/$(uname -r) is never removed
+# underneath a running system. Dropped rather than replaced.
 systemctl enable docker.socket
 systemctl enable systemd-resolved.service
 systemctl enable NetworkManager.service

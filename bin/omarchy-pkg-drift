@@ -1,0 +1,72 @@
+#!/bin/bash
+
+# omarchy:summary=Report packages upstream added or removed since the Fedora manifest was translated
+# omarchy:group=pkg
+# omarchy:examples=omarchy pkg drift
+
+# install/omarchy-base.packages (upstream, Arch names) and
+# install/fedora/omarchy-base.fedora.packages (this fork, Fedora names) are
+# different files. Upstream editing the former never conflicts with the latter,
+# so a merge succeeds and the Fedora list silently goes stale.
+#
+# This compares upstream's live manifest against the snapshot taken when the
+# translation was last reconciled, and reports what changed. It reports only --
+# translating a package name needs a human decision about repo, rename, vendor,
+# source build or drop, and guessing would defeat the purpose.
+
+set -euo pipefail
+
+OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+UPSTREAM="$OMARCHY_PATH/install/omarchy-base.packages"
+SNAPSHOT="$OMARCHY_PATH/install/fedora/upstream-manifest.snapshot"
+FEDORA="$OMARCHY_PATH/install/fedora/omarchy-base.fedora.packages"
+DROPPED="$OMARCHY_PATH/install/fedora/dropped.packages"
+
+for f in "$UPSTREAM" "$SNAPSHOT" "$FEDORA" "$DROPPED"; do
+  [[ -f $f ]] || {
+    echo "Error: missing $f" >&2
+    exit 1
+  }
+done
+
+strip() { sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$1" | sort -u; }
+
+added=$(comm -13 <(strip "$SNAPSHOT") <(strip "$UPSTREAM"))
+removed=$(comm -23 <(strip "$SNAPSHOT") <(strip "$UPSTREAM"))
+
+if [[ -z $added && -z $removed ]]; then
+  echo "No drift. Upstream manifest matches the snapshot ($(strip "$SNAPSHOT" | wc -l) packages)."
+  exit 0
+fi
+
+echo "Upstream manifest has drifted from the Fedora translation."
+echo "  snapshot: $(strip "$SNAPSHOT" | wc -l) packages"
+echo "  upstream: $(strip "$UPSTREAM" | wc -l) packages"
+echo
+
+if [[ -n $added ]]; then
+  echo "ADDED upstream — need a Fedora path (repo, COPR, vendor, source build, or drop):"
+  while read -r pkg; do
+    [[ -z $pkg ]] && continue
+    printf '  + %s\n' "$pkg"
+  done <<<"$added"
+  echo
+fi
+
+if [[ -n $removed ]]; then
+  echo "REMOVED upstream — the Fedora manifest may still install these:"
+  while read -r pkg; do
+    [[ -z $pkg ]] && continue
+    if grep -qxF "$pkg" <(strip "$FEDORA") || grep -qxF "$pkg" <(strip "$DROPPED"); then
+      printf '  - %s (still present in the Fedora manifest or drop list)\n' "$pkg"
+    else
+      printf '  - %s\n' "$pkg"
+    fi
+  done <<<"$removed"
+  echo
+fi
+
+echo "Reconcile by hand, then refresh the snapshot:"
+echo "  cp $UPSTREAM $SNAPSHOT"
+
+exit 1
