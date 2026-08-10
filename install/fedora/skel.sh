@@ -39,8 +39,14 @@ while IFS=: read -r username _ uid _ _ home _; do
   [[ -d $home ]] || continue
   [[ -e $home/.config/hypr/hyprland.lua ]] && continue
 
-  install -d -o "$username" -g "$username" "$home/.config"
-  cp -a "$SKEL_DIR/.config/." "$home/.config/"
-  chown -R "$username":"$username" "$home/.config"
+  # Copy the whole skel tree, not just .config. It also carries
+  # .local/share/applications and the migration markers that
+  # system-files.sh writes -- upstream ships those through /etc/skel so a
+  # freshly created user starts with shipped migrations already marked done.
+  # A Fedora kickstart creates the user before Omarchy is installed, so
+  # without this the user looks "existing" to Omarchy and is told there are
+  # dozens of pending migrations on first login.
+  cp -a "$SKEL_DIR/." "$home/"
+  chown -R "$username":"$username" "$home/.config" "$home/.local"
   echo "Seeded existing user '$username' from /etc/skel"
 done < /etc/passwd
