@@ -169,7 +169,21 @@ step_deploy() {
   sudo install -d "$TARGET_PATH"
   sudo cp -a "$REPO_DIR/." "$TARGET_PATH/"
   sudo rm -rf "$TARGET_PATH/.git"
-  sudo chmod +x "$TARGET_PATH"/bin/* "$TARGET_PATH"/install/fedora/*.sh
+
+  # cp -a inherits whatever mode git recorded. On Arch the mode comes from the
+  # PKGBUILD's `install -Dm755`, never from the checkout, so a file committed
+  # 100644 there still lands executable. Set the modes explicitly rather than
+  # trusting the copy: a file committed with the wrong mode should still deploy
+  # correctly, and the failure it would otherwise cause -- Permission denied --
+  # reads like a missing dependency.
+  sudo find "$TARGET_PATH/bin" -type f -exec chmod 0755 {} +
+  sudo find "$TARGET_PATH/install" -type f -name '*.sh' -exec chmod 0755 {} +
+  sudo find "$TARGET_PATH/default/systemd/system-sleep" -type f -exec chmod 0755 {} +
+  # Everything a shebang says is a program gets 0755 wherever it lives, except
+  # the .sample hook templates, which omarchy-hook:25 skips by name.
+  sudo find "$TARGET_PATH/default" "$TARGET_PATH/config" -type f ! -name '*.sample' \
+    -exec sh -c 'head -c2 "$1" | grep -q "#!" && chmod 0755 "$1"' _ {} \; 2>/dev/null || true
+
   info "deployed to $TARGET_PATH"
 }
 

@@ -37,6 +37,9 @@ getent passwd sddm >/dev/null || {
 # --- greeter theme ----------------------------------------------------------
 install -d -m 0755 /usr/share/sddm/themes
 rm -rf /usr/share/sddm/themes/omarchy
+# cp -a inherits git's modes; the explicit chmods below are what upstream's
+# PKGBUILD specifies (omarchy-settings-dev:287-288) and are what actually set
+# the mode. Kept as a separate pass because the theme is a whole tree.
 cp -a "$SRC/default/sddm/omarchy" /usr/share/sddm/themes/
 find /usr/share/sddm/themes/omarchy -type d -exec chmod 0755 {} +
 find /usr/share/sddm/themes/omarchy -type f -exec chmod 0644 {} +
