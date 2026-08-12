@@ -94,6 +94,40 @@ echo "  lock screen PAM -> /etc/pam.d/omarchy-lock-password (include: system-aut
 # upstream's own else-branch applies: remove any stale file.
 rm -f /etc/pam.d/omarchy-lock-fingerprint
 
+# --- last-user state --------------------------------------------------------
+# The greeter theme has no username field: Main.qml:85-106 renders one password
+# TextInput and calls sddm.login(root.currentUser, ...), where
+#   Main.qml:10  property string currentUser: userModel.lastUser
+#
+# lastUser comes from SDDM's own state file. On a fresh install that file does
+# not exist, currentUser is empty, and every login attempt fails with
+#   pam_unix(sddm:auth): check pass; user unknown
+#
+# Upstream never hits this because, as install/login/sddm.sh says in its own
+# comment, "The ISO owns autologin/session state". This installer is the ISO
+# equivalent, so it seeds the same state. SDDM owns this path; Fedora ships
+# nothing there, so there is nothing to clobber. SDDM rewrites the file itself
+# on every subsequent login.
+sddm_state="/var/lib/sddm/state.conf"
+install_user="${OMARCHY_INSTALL_USER:-${SUDO_USER:-}}"
+if [[ -n $install_user ]] && getent passwd "$install_user" >/dev/null; then
+  if [[ ! -f $sddm_state ]]; then
+    install -d -o sddm -g sddm -m 0755 /var/lib/sddm
+    install -o sddm -g sddm -m 0600 /dev/stdin "$sddm_state" <<STATE
+[Last]
+User=$install_user
+Session=/usr/local/share/wayland-sessions/omarchy.desktop
+STATE
+    echo "  last user -> $install_user (seeded $sddm_state)"
+  else
+    echo "  last user -> $sddm_state already exists, left alone"
+  fi
+else
+  echo "Error: cannot determine the install user; the greeter has no username" >&2
+  echo "       field and would authenticate with an empty user." >&2
+  exit 1
+fi
+
 # --- enable ------------------------------------------------------------------
 # Fedora's sddm package enables the unit by preset, but a minimal install
 # defaults to multi-user.target, so it never starts. Setting the default target

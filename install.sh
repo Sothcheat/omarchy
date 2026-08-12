@@ -242,6 +242,7 @@ step_login() {
   sudo env \
     OMARCHY_PATH="$TARGET_PATH" \
     OMARCHY_INSTALL="$TARGET_PATH/install" \
+    OMARCHY_INSTALL_USER="$USER" \
     bash "$TARGET_PATH/install/fedora/login.sh"
 }
 
