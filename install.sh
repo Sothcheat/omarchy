@@ -23,7 +23,7 @@ FORCE=0
 FROM_STEP=""
 ASSUME_YES=0
 
-STEPS=(deploy packages system user theme reconcile)
+STEPS=(deploy packages system user theme login reconcile)
 
 usage() {
   cat <<USAGE
@@ -234,6 +234,17 @@ step_theme() {
   done
 }
 
+# Graphical login. Placed after theme because the greeter theme is deployed
+# alongside the user theme, and before reconcile so the final step still closes
+# the run. SDDM is the only BOOT-CRITICAL script ported: it is a systemd unit,
+# so a failure falls back to a getty. See sddm-design.md.
+step_login() {
+  sudo env \
+    OMARCHY_PATH="$TARGET_PATH" \
+    OMARCHY_INSTALL="$TARGET_PATH/install" \
+    bash "$TARGET_PATH/install/fedora/login.sh"
+}
+
 # Arch's ISO creates the user after installing packages, so /etc/skel seeding
 # applies to them. A Fedora kickstart creates the user first, so from Omarchy's
 # perspective they are pre-existing with no state -- which is what produced the
@@ -278,23 +289,13 @@ report() {
 
 Start a session:
 
-  Omarchy has no graphical login on Fedora yet. Log in on a TTY and run:
+  Reboot. SDDM presents a graphical login and the Omarchy (Hyprland uwsm)
+  session is preselected.
 
-      Hyprland
+  A text console remains available on the other VTs. If the greeter ever fails,
+  Ctrl+Alt+F2 gets you a login and `Hyprland` starts a session by hand.
 
-  There is no display manager because install/login/sddm.sh and the sddm.service
-  line in install/config/enable-services.sh are BOOT-CRITICAL and deliberately
-  not run by this installer.
-
-Not done, and why -- all 14 BOOT-CRITICAL steps are excluded:
-
-  Graphical login       install/login/sddm.sh, enable-services.sh (sddm.service)
-                        Without it there is no login screen and no session
-                        chooser; default/wayland-sessions/ is unused.
-
-  Lock screen auth      install/config/lockscreen-pam.sh
-                        omarchy-sleep-lock is active and will lock before
-                        suspend, but its PAM stack is unconfigured.
+Not done, and why -- 13 of the 14 BOOT-CRITICAL steps remain excluded:
 
   Login lockout policy  install/config/increase-lockout-limit.sh
   SSH command PATH      install/config/ssh-command-path.sh
