@@ -1,0 +1,121 @@
+#!/bin/bash
+
+# omarchy:summary=Report upstream PKGBUILD install-map changes that install/fedora/system-files.sh has not transcribed
+# omarchy:group=pkg
+# omarchy:examples=omarchy pkgbuild drift | omarchy pkgbuild drift --refresh
+
+# install/fedora/system-files.sh deploys the state Arch's omarchy and
+# omarchy-settings packages install. That mapping lives in a *different*
+# repository -- omacom-io/omarchy-pkgs -- which this fork does not track.
+#
+# Upstream can add a file under default/ or etc/ and a matching PKGBUILD line,
+# and this fork sees no conflict and no error: the file simply never reaches the
+# system. That is exactly how the six systemd user units were missed, sitting in
+# default/systemd/user/ where systemd never looks.
+#
+# This is the twin of omarchy-pkg-drift. It compares the live PKGBUILD install
+# map against a snapshot taken when system-files.sh was last reconciled and
+# reports what changed. It reports only -- transcribing a mapping needs a human
+# decision about the destination path, and about whether the file is
+# BOOT-CRITICAL and must be skipped.
+
+set -euo pipefail
+
+OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+SNAPSHOT="$OMARCHY_PATH/install/fedora/upstream-pkgbuild.snapshot"
+SYSTEM_FILES="$OMARCHY_PATH/install/fedora/system-files.sh"
+
+RAW_BASE="https://raw.githubusercontent.com/omacom-io/omarchy-pkgs/master/pkgbuilds"
+PKGBUILDS=(omarchy-dev omarchy-settings-dev)
+
+REFRESH=0
+[[ ${1:-} == "--refresh" ]] && REFRESH=1
+
+# Extract the repo-relative source paths a PKGBUILD installs. Both `install -D`
+# and `cp -a` forms appear; the source is the argument that is not a $pkgdir
+# path and not a flag.
+extract_map() {
+  grep -hoE '(install -[A-Za-z]*m?[0-7]* |cp -a )[^"]*"?[a-z][a-zA-Z0-9._/-]+' 2>/dev/null |
+    sed -E 's/^(install|cp)[^ ]* +//; s/^-[A-Za-z0-9]+ +//' |
+    grep -vE '^\$|^"?\$' |
+    grep -E '^(default|etc|config|applications|shell|install|themes|migrations|bin|version)' |
+    sort -u
+}
+
+fetch_live() {
+  local project body
+  for project in "${PKGBUILDS[@]}"; do
+    body=$(curl -fsSL --max-time 20 "$RAW_BASE/$project/PKGBUILD" 2>/dev/null) || {
+      echo "Error: could not fetch $project/PKGBUILD from omarchy-pkgs" >&2
+      exit 1
+    }
+    printf '%s\n' "$body" | sed -n '/^package()/,/^}/p'
+  done
+}
+
+live=$(fetch_live | extract_map)
+
+if ((REFRESH)); then
+  install -d "$(dirname "$SNAPSHOT")"
+  {
+    echo "# Install map extracted from omacom-io/omarchy-pkgs PKGBUILDs."
+    echo "# Sources: ${PKGBUILDS[*]}"
+    echo "# Refresh with: omarchy-pkgbuild-drift --refresh"
+    echo
+    printf '%s\n' "$live"
+  } >"$SNAPSHOT"
+  echo "Snapshot refreshed: $(printf '%s\n' "$live" | grep -c .) entries at $SNAPSHOT"
+  exit 0
+fi
+
+[[ -f $SNAPSHOT ]] || {
+  echo "Error: no snapshot at $SNAPSHOT. Create one with: omarchy-pkgbuild-drift --refresh" >&2
+  exit 1
+}
+
+snapshot=$(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$SNAPSHOT" | sort -u)
+
+added=$(comm -13 <(printf '%s\n' "$snapshot") <(printf '%s\n' "$live"))
+removed=$(comm -23 <(printf '%s\n' "$snapshot") <(printf '%s\n' "$live"))
+
+if [[ -z $added && -z $removed ]]; then
+  echo "No drift. Upstream PKGBUILD install map matches the snapshot ($(printf '%s\n' "$snapshot" | grep -c .) entries)."
+  exit 0
+fi
+
+echo "Upstream PKGBUILD install map has drifted from the snapshot."
+echo "  snapshot: $(printf '%s\n' "$snapshot" | grep -c .) entries"
+echo "  upstream: $(printf '%s\n' "$live" | grep -c .) entries"
+echo
+
+if [[ -n $added ]]; then
+  echo "ADDED upstream — need transcribing into install/fedora/system-files.sh,"
+  echo "or an explicit skip if BOOT-CRITICAL:"
+  while read -r path; do
+    [[ -z $path ]] && continue
+    if grep -qF "$path" "$SYSTEM_FILES" 2>/dev/null; then
+      printf '  + %s (already referenced in system-files.sh)\n' "$path"
+    else
+      printf '  + %s\n' "$path"
+    fi
+  done <<<"$added"
+  echo
+fi
+
+if [[ -n $removed ]]; then
+  echo "REMOVED upstream — system-files.sh may still be deploying these:"
+  while read -r path; do
+    [[ -z $path ]] && continue
+    if grep -qF "$path" "$SYSTEM_FILES" 2>/dev/null; then
+      printf '  - %s (still deployed by system-files.sh)\n' "$path"
+    else
+      printf '  - %s\n' "$path"
+    fi
+  done <<<"$removed"
+  echo
+fi
+
+echo "Reconcile system-files.sh by hand, then refresh the snapshot:"
+echo "  omarchy-pkgbuild-drift --refresh"
+
+exit 1
