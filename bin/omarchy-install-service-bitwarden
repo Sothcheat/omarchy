@@ -1,0 +1,11 @@
+#!/bin/bash
+
+# omarchy:summary=Install the Bitwarden desktop client.
+
+# Fedora redesign. Upstream reaches Bitwarden through omarchy-install-and-launch
+# with the AUR `bitwarden` package. Fedora does not package it and Bitwarden
+# publishes no RPM repository, so Flathub is the path.
+#
+# Nothing invokes bitwarden by name.
+
+exec omarchy-flatpak-install-and-launch "Bitwarden" com.bitwarden.desktop

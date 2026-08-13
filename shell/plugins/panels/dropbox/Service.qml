@@ -98,16 +98,16 @@ Item {
     _loginError = ""
     _loginUrlOpened = false
     actionStatus = "Starting Dropbox login…"
-    loginProcess.command = ["dropbox-cli", "start"]
+    loginProcess.command = ["omarchy-dropbox-cli", "start"]
     loginProcess.running = true
   }
 
   function pause() {
-    runControl(["dropbox-cli", "stop"], 0)
+    runControl(["omarchy-dropbox-cli", "stop"], 0)
   }
 
   function resume() {
-    runControl(["dropbox-cli", "start"], 1)
+    runControl(["omarchy-dropbox-cli", "start"], 1)
   }
 
   function toggleRunning() {

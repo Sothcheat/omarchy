@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# omarchy:summary=Remove NordVPN
+# omarchy:requires-sudo=true
+
+echo "Removing NordVPN..."
+
+sudo systemctl disable --now nordvpnd 2>/dev/null || true
+omarchy-pkg-drop nordvpn
+sudo rm -f /etc/yum.repos.d/omarchy-nordvpn.repo

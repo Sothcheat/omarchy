@@ -1,0 +1,11 @@
+#!/bin/bash
+
+# omarchy:summary=Install the Minecraft launcher
+
+set -e
+
+# Fedora redesign. Upstream reaches Minecraft through omarchy-install-and-launch
+# with the AUR `minecraft-launcher`. Mojang publishes a .deb and a tarball and
+# no RPM, and Fedora does not package it, so Flathub is the path.
+
+exec omarchy-flatpak-install-and-launch "Minecraft" com.mojang.Minecraft

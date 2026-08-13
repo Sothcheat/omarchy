@@ -5,7 +5,7 @@
 
 set -e
 
-omarchy-pkg-drop minecraft-launcher
+omarchy-flatpak-drop com.mojang.Minecraft
 
 rm -rf \
   "$HOME/.minecraft" \

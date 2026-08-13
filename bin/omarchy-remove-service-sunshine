@@ -60,7 +60,8 @@ disable_hyprland_autostart() {
 }
 
 systemctl --user disable --now sunshine 2>/dev/null || true
-omarchy-pkg-drop sunshine
+# Capital S: the LizardByte COPR package is named Sunshine.
+omarchy-pkg-drop Sunshine
 omarchy-webapp-remove "$SUNSHINE_ADMIN_APP" 2>/dev/null || true
 disable_hyprland_autostart
 close_ufw_ports

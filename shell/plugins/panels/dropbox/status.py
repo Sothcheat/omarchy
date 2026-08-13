@@ -88,7 +88,9 @@ def main():
     except ValueError:
       limit = 25
 
-  dropbox_cli = shutil.which("dropbox-cli")
+  # Arch calls it dropbox-cli, Fedora ships the same tool as dropbox.
+  # omarchy-dropbox-cli resolves whichever exists.
+  dropbox_cli = shutil.which("omarchy-dropbox-cli")
   info = read_info()
   account = dropbox_account(info)
   account_path = account.get("path") if isinstance(account.get("path"), str) else ""

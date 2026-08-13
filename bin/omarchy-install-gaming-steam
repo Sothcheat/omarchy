@@ -1,15 +1,28 @@
 #!/bin/bash
 
-# omarchy:summary=Install Steam and graphics drivers selected for this system
+# omarchy:summary=Install Steam
 # omarchy:requires-sudo=true
 
 set -e
 
+# Fedora redesign. Upstream installs Arch's `steam` from multilib and then
+# pulls lib32 graphics drivers alongside it. On Fedora the native package lives
+# in RPMFusion nonfree, which would mean enabling a whole third-party
+# repository, and it still needs the i686 driver stack assembled by hand.
+#
+# The Flathub build carries its own 32-bit runtime and graphics drivers, which
+# is why it is what Fedora's own documentation points users at. Nothing in
+# Omarchy invokes steam by name -- default/hypr/apps/steam.lua contains window
+# rules, and the menu guard now asks omarchy-flatpak-present -- so the rule that
+# keeps script-invoked software native does not apply here.
+#
+# omarchy-install-gaming-gpu-lib32 is therefore not called: a Flatpak cannot see
+# host drivers and does not want them.
+
 echo "Installing Steam..."
-omarchy-pkg-add steam
-omarchy-install-gaming-gpu-lib32
+omarchy-flatpak-add com.valvesoftware.Steam || exit 1
 
 echo ""
 echo "Steam will start automatically now. This might take a while..."
 
-setsid uwsm-app -- gtk-launch steam >/dev/null 2>&1 &
+setsid uwsm-app -- flatpak run com.valvesoftware.Steam >/dev/null 2>&1 &

@@ -9,8 +9,12 @@ set -e
 
 echo "Installing Xbox controller Bluetooth support..."
 
-# Install xpadneo to ensure controllers work out of the box
-omarchy-pkg-add linux-headers xpadneo-dkms
+# Fedora redesign of the package half only; everything below it is upstream's.
+# Arch's `linux-headers` is `kernel-devel` on Fedora, and it must match the
+# running kernel or the DKMS build fails. xpadneo is not in Fedora, so it comes
+# from atim/xpadneo -- pinned, like every other COPR this port uses.
+omarchy-pkg-repo-add copr atim/xpadneo atim:xpadneo "xpadneo xpadneo-kmod"
+omarchy-pkg-add "kernel-devel-$(uname -r)" dkms xpadneo
 
 # Prevent xpad/xpadneo driver conflict
 echo blacklist xpad | sudo tee /etc/modprobe.d/blacklist-xpad.conf >/dev/null

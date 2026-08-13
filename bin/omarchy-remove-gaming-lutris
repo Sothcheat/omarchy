@@ -5,7 +5,9 @@
 
 set -e
 
-omarchy-pkg-drop lutris wine-staging wine-mono wine-gecko winetricks python-protobuf umu-launcher
+# Fedora has one `wine` rather than wine-staging, and wine-mono/wine-gecko/
+# python-protobuf arrive as its dependencies rather than as named packages.
+omarchy-pkg-drop lutris wine winetricks umu-launcher
 
 rm -rf \
   "$HOME/.config/lutris" \

@@ -1,18 +1,28 @@
 #!/bin/bash
 
-# omarchy:summary=Install the NordVPN service with optional GUI.
+# omarchy:summary=Install NordVPN and enable its daemon.
 # omarchy:requires-sudo=true
 
-echo "Installing NordVPN..."
-omarchy-pkg-add nordvpn-bin
+# Fedora redesign. Upstream installs the AUR `nordvpn-bin`. NordVPN publishes
+# its own RPM repository, which is what that AUR package repackages, so the
+# native path is a direct translation rather than a substitution.
+#
+# Native rather than Flathub because there is no Flathub build, and because the
+# client is a daemon plus a CLI rather than a sandboxed desktop app.
 
-echo "Enabling NordVPN daemon..."
+echo "Installing NordVPN..."
+
+omarchy-pkg-repo-add vendor nordvpn "NordVPN" \
+  "https://repo.nordvpn.com/yum/nordvpn/centos/x86_64" \
+  "https://repo.nordvpn.com/gpg/nordvpn_public.asc"
+
+omarchy-pkg-add nordvpn || exit 1
+
+echo "Enabling the NordVPN daemon..."
 sudo systemctl enable --now nordvpnd
 
-echo "Adding user to nordvpn group..."
+# The CLI refuses to talk to the daemon unless the user is in this group.
 sudo usermod -aG nordvpn "$USER"
 
-echo -e "\nNordVPN installed! After reboot, run 'nordvpn login' to authenticate."
-
 echo
-gum confirm "Reboot now to make NordVPN usable?" && omarchy-system-reboot
+echo "NordVPN installed. Log out and back in for group membership, then: nordvpn login"

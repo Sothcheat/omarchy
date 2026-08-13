@@ -5,7 +5,9 @@
 
 dropbox-cli stop 2>/dev/null || true
 omarchy-plugin-disable omarchy.dropbox
-omarchy-pkg-drop dropbox dropbox-cli libappindicator-gtk3 python-gpgme nautilus-dropbox
+# Fedora ships the whole thing as nautilus-dropbox; the other four names are
+# Arch's separate AUR packages and do not exist here.
+omarchy-pkg-drop nautilus-dropbox
 
 echo ""
 echo "Dropbox has been removed."

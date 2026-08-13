@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# omarchy:summary=Remove Bitwarden
+# omarchy:requires-sudo=true
+
+# Bitwarden installs from Flathub on this port -- Fedora does not package it and
+# there is no vendor RPM repository -- so it uninstalls the same way.
+
+echo "Removing Bitwarden..."
+omarchy-flatpak-drop com.bitwarden.desktop

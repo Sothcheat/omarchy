@@ -1,13 +1,28 @@
 #!/bin/bash
 
-# omarchy:summary=Install the ONCE service, enable its background service, and launch the TUI.
-# omarchy:requires-sudo=true
+# omarchy:summary=Not available on Fedora; ONCE ships no RPM and is not on Flathub.
 
-echo "Installing ONCE..."
-omarchy-pkg-add once-bin
+# DROP-WITH-REASON. Upstream installs the AUR `once-bin`, which downloads
+# Basecamp's ONCE binary and installs an Arch-shaped systemd unit alongside it.
+#
+# Checked, and there is no Fedora path of any kind:
+#   - not packaged by Fedora
+#   - no vendor RPM repository (Basecamp publishes .deb and the AUR build only)
+#   - not on Flathub -- a search returns unrelated applications
+#
+# The remaining option would be to unpack the AUR package's payload by hand into
+# /usr/local, which is a vendoring decision about somebody else's commercial
+# product, not a translation. Left as a refusal that says why, rather than a
+# menu entry that fails with `no match for argument: once-bin`.
 
-echo "Enabling ONCE background service..."
-sudo systemctl enable --now once-background.service
+cat >&2 <<'MESSAGE'
+ONCE is not available on this Fedora port.
 
-echo -e "\nLaunching ONCE..."
-once
+Upstream installs it from the AUR package `once-bin`. There is no Fedora
+package, no vendor RPM repository, and no Flathub build, so there is nothing to
+translate that to.
+
+Install it by hand from https://once.com if you need it.
+MESSAGE
+
+exit 1

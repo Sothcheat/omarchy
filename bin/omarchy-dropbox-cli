@@ -1,0 +1,26 @@
+#!/bin/bash
+
+# omarchy:summary=Run the Dropbox control CLI, whatever the distribution calls it
+# omarchy:group=dropbox
+# omarchy:args=<dropbox-cli subcommand...>
+# omarchy:examples=omarchy dropbox cli status | omarchy dropbox cli running
+# omarchy:hidden=true
+
+# Fedora addition. Arch splits Dropbox's Python control CLI into its own AUR
+# package, `dropbox-cli`. Fedora's nautilus-dropbox -- from Dropbox's own RPM
+# repository -- ships the same tool as a single /usr/bin/dropbox, taking the
+# same subcommands (status, start, stop, running).
+#
+# Three call sites needed it and each resolved the name for itself:
+#   bin/omarchy-installed-service-dropbox:8
+#   shell/plugins/panels/dropbox/Service.qml:101,106,110
+#   shell/plugins/panels/dropbox/status.py:91
+# They now all go through here, so the name is resolved once.
+
+for candidate in dropbox-cli dropbox; do
+  if command -v "$candidate" >/dev/null 2>&1; then
+    exec "$candidate" "$@"
+  fi
+done
+
+exit 127

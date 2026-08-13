@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# omarchy:summary=Install a Flathub application and launch it once it finishes
+# omarchy:group=flatpak
+# omarchy:args=<display-name> <app-id>
+# omarchy:examples=omarchy flatpak install-and-launch Spotify com.spotify.Client
+# omarchy:requires-sudo=true
+
+# The Flathub counterpart of omarchy-install-and-launch, which takes a package
+# list and a .desktop id. A Flatpak needs neither: the application ID is both
+# what installs it and what launches it.
+#
+# Kept as a separate command rather than a mode of omarchy-install-and-launch
+# for the same reason omarchy-flatpak-present is separate from
+# omarchy-pkg-present -- an app ID and a package name are different namespaces,
+# and one command taking either would have to guess which it was given.
+
+set -euo pipefail
+
+name=${1:?usage: omarchy-flatpak-install-and-launch <display-name> <app-id>}
+app_id=${2:?usage: omarchy-flatpak-install-and-launch <display-name> <app-id>}
+
+printf -v install_message '%q' "Installing ${name}..."
+printf -v quoted_app '%q' "$app_id"
+
+exec omarchy-launch-floating-terminal-with-presentation \
+  "echo ${install_message}; omarchy-flatpak-add ${quoted_app} && (setsid uwsm-app -- flatpak run ${quoted_app} >/dev/null 2>&1 &)"

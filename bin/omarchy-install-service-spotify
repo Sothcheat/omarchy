@@ -1,15 +1,14 @@
 #!/bin/bash
 
 # omarchy:summary=Install Spotify.
-# omarchy:requires-sudo=true
 
-set -e
+# Fedora redesign. Upstream installs the AUR `spotify` package, which unpacks
+# Spotify's Debian build. Fedora has no Spotify package at all and Spotify
+# publishes no RPM, so Flathub is the only path -- and it is the one Spotify
+# itself points Linux users at.
+#
+# Flathub is acceptable here because nothing invokes spotify by name. The only
+# reference is shell/plugins/panels/audio/Model.js:121, which maps the MPRIS
+# player name to a display label and never runs the binary.
 
-echo "Installing Spotify..."
-omarchy-pkg-add spotify
-
-echo "Opening Spotify..."
-setsid uwsm-app -- /usr/bin/spotify >/dev/null 2>&1 &
-
-echo ""
-echo "Spotify has been installed."
+exec omarchy-flatpak-install-and-launch "Spotify" com.spotify.Client

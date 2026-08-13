@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-if omarchy-cmd-present dropbox-cli && dropbox-cli running >/dev/null 2>&1; then
+if omarchy-dropbox-cli running >/dev/null 2>&1; then
   exit 0
 fi
 

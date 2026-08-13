@@ -11,6 +11,15 @@ INSTALLER_URL="https://downloader.battle.net/download/getInstallerForGame?os=win
 
 echo "Installing Battle.net..."
 
+# umu-launcher is not packaged by Fedora. omarchy-launch-battlenet:48 invokes
+# `umu-run` by name, so this is the one entry in the Gaming menu that must stay
+# native -- a Flatpak would not be on PATH. It comes from a pinned COPR.
+#
+# Recorded plainly: this COPR is a third-party rebuild, not a vendor or project
+# repository like the ones behind Sunshine, Chrome or 1Password. It is the only
+# option short of building umu from source, and it is pinned to the single
+# package so nothing else in it can enter the dependency solve.
+omarchy-pkg-repo-add copr zhangyaoan/umu-launcher zhangyaoan:umu-launcher "umu-launcher"
 omarchy-pkg-add umu-launcher
 omarchy-install-gaming-gpu-lib32
 

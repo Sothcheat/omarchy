@@ -1,13 +1,31 @@
 #!/bin/bash
 
-# omarchy:summary=Install and start the Dropbox service. Must then be authenticated via the web.
+# omarchy:summary=Install Dropbox, its Nautilus integration, and start the daemon.
+# omarchy:requires-sudo=true
 
-echo "Installing all dependencies..."
-omarchy-pkg-add dropbox dropbox-cli libappindicator-gtk3 python-gpgme nautilus-dropbox
+# Fedora redesign. Upstream installs `dropbox dropbox-cli libappindicator-gtk3
+# python-gpgme nautilus-dropbox` from the AUR. Dropbox publishes its own RPM
+# repository, and there the whole thing is one package: nautilus-dropbox brings
+# the daemon, the Nautilus extension and the CLI together.
+#
+# It stays a native package rather than the Flathub build because
+# shell/plugins/panels/dropbox/Service.qml drives the daemon by name from the
+# bar panel, and a Flatpak is not on PATH.
+#
+# One difference the shell has to know about: Arch splits the CLI into a
+# separate `dropbox-cli` command, while the Fedora package ships a single
+# /usr/bin/dropbox that takes the same subcommands. Service.qml handles both.
+
+echo "Installing Dropbox..."
+
+omarchy-pkg-repo-add vendor dropbox "Dropbox" \
+  "https://linux.dropbox.com/fedora/22/" \
+  "https://linux.dropbox.com/fedora/rpm-public-key.asc"
+
+omarchy-pkg-add nautilus-dropbox || exit 1
 
 echo "Adding Dropbox to the bar..."
 omarchy-plugin-enable omarchy.dropbox
 
-echo "Starting Dropbox..."
-uwsm-app -- dropbox-cli start &>/dev/null &
-echo "See Dropbox icon behind  hover tray in top right and right-click for setup."
+echo
+echo "Dropbox installed. Run: dropbox start -i"

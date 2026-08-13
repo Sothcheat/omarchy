@@ -1,15 +1,12 @@
 #!/bin/bash
 
-# omarchy:summary=Install Signal and launch it.
-# omarchy:requires-sudo=true
+# omarchy:summary=Install Signal Desktop.
 
-set -e
+# Fedora redesign. Upstream installs the AUR `signal-desktop`. Signal ships an
+# apt repository and no RPM one, and Fedora does not package it, so Flathub is
+# the only path.
+#
+# Nothing invokes signal-desktop by name; the only reference was the menu
+# guard, which now asks omarchy-flatpak-present instead.
 
-echo "Installing Signal..."
-omarchy-pkg-add signal-desktop
-
-echo "Opening Signal..."
-setsid uwsm-app -- /usr/bin/signal-desktop >/dev/null 2>&1 &
-
-echo ""
-echo "Signal has been installed."
+exec omarchy-flatpak-install-and-launch "Signal" org.signal.Signal

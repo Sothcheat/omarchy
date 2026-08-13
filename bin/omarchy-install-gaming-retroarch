@@ -5,28 +5,48 @@
 set -e
 
 echo "Installing RetroArch..."
-omarchy-pkg-add \
-  retroarch \
-  retroarch-assets-glui retroarch-assets-ozone retroarch-assets-xmb \
-  libretro-beetle-pce libretro-beetle-pce-fast libretro-beetle-psx libretro-beetle-psx-hw libretro-beetle-supergrafx \
-  libretro-blastem \
-  libretro-bsnes libretro-bsnes-hd \
-  libretro-core-info \
-  libretro-desmume libretro-dolphin libretro-flycast \
-  libretro-gambatte libretro-genesis-plus-gx \
-  libretro-kronos \
-  libretro-mame libretro-melonds libretro-mesen libretro-mesen-s libretro-mgba libretro-mupen64plus-next \
-  libretro-nestopia \
-  libretro-overlays \
-  libretro-parallel-n64 libretro-picodrive libretro-play libretro-ppsspp \
-  libretro-sameboy libretro-scummvm libretro-shaders-slang libretro-snes9x \
-  libretro-yabause \
-  libretro-cap32-git libretro-fbneo-git libretro-uae-git \
-  libretro-vice-x128-git libretro-vice-x64-git libretro-vice-x64dtv-git libretro-vice-x64sc-git \
-  libretro-vice-xcbm2-git libretro-vice-xcbm5x0-git libretro-vice-xpet-git \
-  libretro-vice-xplus4-git libretro-vice-xscpu64-git libretro-vice-xvic-git \
-  libretro-database-git \
-  retroarch-joypad-autoconfig-git
+
+# Fedora redesign. Upstream names ~45 packages: RetroArch, three separate asset
+# themes, and around 30 libretro cores including a dozen -git builds from the
+# AUR. Fedora packages RetroArch and 14 cores, ships assets as one
+# `retroarch-assets` rather than three, and has no -git core builds at all.
+#
+# Rather than name Fedora's list literally -- which would silently install less
+# and less as Fedora's core set drifts -- the wanted set is filtered against
+# what dnf actually offers, and whatever is missing is reported by name. That
+# way the gap is visible instead of being discovered by a missing emulator.
+#
+# RetroArch can also download cores itself from within its own UI (Main Menu >
+# Online Updater), which is how the cores Fedora does not package are meant to
+# be obtained here.
+
+WANTED=(
+  retroarch retroarch-assets retroarch-database
+  libretro-beetle-ngp libretro-beetle-pce-fast libretro-beetle-vb
+  libretro-beetle-wswan libretro-bsnes-mercury libretro-desmume2015
+  libretro-gambatte libretro-gw libretro-handy libretro-mgba
+  libretro-nestopia libretro-pcsx-rearmed libretro-prosystem
+  libretro-stella2014
+)
+
+available=()
+missing=()
+for pkg in "${WANTED[@]}"; do
+  if dnf -q repoquery --qf '%{name}' "$pkg" 2>/dev/null | grep -q .; then
+    available+=("$pkg")
+  else
+    missing+=("$pkg")
+  fi
+done
+
+omarchy-pkg-add "${available[@]}"
+
+if ((${#missing[@]})); then
+  echo
+  echo -e "\e[33mNot packaged by Fedora, so not installed:\e[0m"
+  printf '  %s\n' "${missing[@]}"
+  echo "Get these through RetroArch's own Online Updater."
+fi
 
 # Set up ~/Games for BIOS files and ROMs
 mkdir -p "$HOME/Games/bios" "$HOME/Games/roms"
@@ -47,15 +67,16 @@ set_cfg() {
 set_cfg rgui_browser_directory "$HOME/Games/roms"
 set_cfg system_directory "$HOME/Games/bios"
 
-# Point at the cores and assets installed by pacman
-set_cfg libretro_directory "/usr/lib/libretro"
+# Point at the cores and assets installed by dnf. Fedora is a lib64 distro,
+# so the core directory differs from Arch's /usr/lib/libretro.
+set_cfg libretro_directory "/usr/lib64/libretro"
 set_cfg libretro_info_path "/usr/share/libretro/info"
 set_cfg overlay_directory "/usr/share/libretro/overlays"
 set_cfg osk_overlay_directory "/usr/share/libretro/overlays/keyboards"
 set_cfg video_shader_dir "/usr/share/libretro/shaders/shaders_slang"
 set_cfg joypad_autoconfig_dir "/usr/share/libretro/autoconfig"
 
-# Point at the database, cheats, and cursors from libretro-database-git
+# Point at the database, cheats, and cursors (retroarch-database on Fedora)
 set_cfg content_database_path "/usr/share/libretro/database/rdb"
 set_cfg cheat_database_path "/usr/share/libretro/database/cht"
 set_cfg cursor_directory "/usr/share/libretro/database/cursors"

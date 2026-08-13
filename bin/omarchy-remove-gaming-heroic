@@ -5,7 +5,7 @@
 
 set -e
 
-omarchy-pkg-drop heroic-games-launcher-bin
+omarchy-flatpak-drop com.heroicgameslauncher.hgl
 
 rm -rf \
   "$HOME/.config/heroic" \

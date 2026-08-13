@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# omarchy:summary=Remove Spotify
+# omarchy:requires-sudo=true
+
+# Spotify installs from Flathub on this port -- Fedora does not package it and
+# there is no vendor RPM repository -- so it uninstalls the same way.
+
+echo "Removing Spotify..."
+omarchy-flatpak-drop com.spotify.Client

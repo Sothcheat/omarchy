@@ -7,7 +7,7 @@
 
 set -e
 
-omarchy-pkg-drop xpadneo-dkms
+omarchy-pkg-drop xpadneo
 
 sudo rm -f /etc/modprobe.d/blacklist-xpad.conf /etc/modules-load.d/xpadneo.conf
 

@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# omarchy:summary=Returns true if ONCE can be installed on this system.
+# omarchy:group=once
+# omarchy:hidden=true
+
+# Fedora addition. ONCE has no Fedora distribution path of any kind -- not
+# packaged by Fedora, no vendor RPM repository, not on Flathub -- so the Install
+# menu entry is guarded by this rather than deleted. The entry still merges
+# cleanly against upstream and the reason lives in
+# bin/omarchy-install-service-once. See fork-additions.md.
+
+exit 1

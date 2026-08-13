@@ -1,0 +1,10 @@
+#!/bin/bash
+
+# omarchy:summary=Remove Signal
+# omarchy:requires-sudo=true
+
+# Signal installs from Flathub on this port -- Fedora does not package it and
+# there is no vendor RPM repository -- so it uninstalls the same way.
+
+echo "Removing Signal..."
+omarchy-flatpak-drop org.signal.Signal

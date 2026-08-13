@@ -1,0 +1,75 @@
+#!/bin/bash
+
+# omarchy:summary=Enable a vendor RPM repository or a pinned COPR for an optional install
+# omarchy:group=pkg
+# omarchy:args=vendor <id> <name> <baseurl> <gpgkey> | copr <owner/project> <repo-id> <includepkgs>
+# omarchy:examples=omarchy pkg repo-add copr atim/xpadneo atim:xpadneo "xpadneo xpadneo-kmod"
+# omarchy:requires-sudo=true
+# omarchy:hidden=true
+
+# Fedora addition with no upstream counterpart. On Arch every optional install
+# is either in the official repos or in the AUR, and `yay` reaches both without
+# any repository setup. Fedora has neither: each vendor ships its own RPM
+# repository, and community packages live in per-project COPRs.
+#
+# Repositories are added here, on demand, rather than in
+# install/fedora/repos.sh, because none of them is needed unless you install
+# that specific piece of software and repos.sh is what every machine gets.
+#
+# Both forms are idempotent -- the same file is rewritten -- and both keep
+# gpgcheck on, which is the whole reason to prefer a vendor repository over
+# downloading a binary.
+#
+# COPRs are always pinned with includepkgs= to exactly the packages wanted from
+# them, matching install/fedora/repos.sh. An unpinned COPR can shadow Fedora
+# packages with its own rebuilds and quietly take over the dependency solve.
+
+set -euo pipefail
+
+sudo_prefix=(sudo)
+((EUID == 0)) && sudo_prefix=()
+
+usage() {
+  echo "Usage: omarchy-pkg-repo-add vendor <id> <name> <baseurl> <gpgkey>" >&2
+  echo "       omarchy-pkg-repo-add copr <owner/project> <repo-id> <includepkgs>" >&2
+  exit 1
+}
+
+case "${1-}" in
+vendor)
+  id=${2:?}; name=${3:?}; baseurl=${4:?}; gpgkey=${5:?}
+  "${sudo_prefix[@]}" tee "/etc/yum.repos.d/omarchy-$id.repo" >/dev/null <<REPO
+[$id]
+name=$name
+baseurl=$baseurl
+enabled=1
+gpgcheck=1
+repo_gpgcheck=0
+gpgkey=$gpgkey
+REPO
+  ;;
+copr)
+  owner_project=${2:?}; repo_id=${3:?}; includes=${4:?}
+  repo_file="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:${repo_id}.repo"
+
+  "${sudo_prefix[@]}" dnf -y install dnf5-plugins >/dev/null
+  "${sudo_prefix[@]}" dnf -y copr enable "$owner_project" >/dev/null
+
+  [[ -f $repo_file ]] || {
+    echo "Error: expected COPR repo file not found: $repo_file" >&2
+    exit 1
+  }
+
+  # Drop any previous includepkgs so re-running never stacks duplicates.
+  "${sudo_prefix[@]}" sed -i '/^includepkgs=/d' "$repo_file"
+  "${sudo_prefix[@]}" sed -i "0,/^enabled=1/s//enabled=1\nincludepkgs=${includes}/" "$repo_file"
+
+  grep -q '^includepkgs=' "$repo_file" || {
+    echo "Error: failed to pin $owner_project with includepkgs=" >&2
+    exit 1
+  }
+  ;;
+*)
+  usage
+  ;;
+esac

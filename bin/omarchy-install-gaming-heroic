@@ -1,12 +1,14 @@
 #!/bin/bash
 
-# omarchy:summary=Install Heroic Games Launcher (Epic, GOG, Amazon Prime Gaming) with graphics drivers.
-# omarchy:requires-sudo=true
+# omarchy:summary=Install the Heroic Games Launcher (Epic, GOG, Amazon)
 
 set -e
 
-echo "Installing Heroic Games Launcher..."
-omarchy-pkg-add heroic-games-launcher-bin
-omarchy-install-gaming-gpu-lib32
+# Fedora redesign. Upstream installs the AUR `heroic-games-launcher-bin`.
+# Fedora does not package Heroic and the project publishes no RPM repository;
+# Flathub is the build Heroic itself ships. Nothing invokes it by name.
+#
+# As with Steam, the Flatpak brings its own 32-bit stack, so
+# omarchy-install-gaming-gpu-lib32 is not called.
 
-setsid uwsm-app -- gtk-launch heroic >/dev/null 2>&1 &
+exec omarchy-flatpak-install-and-launch "Heroic" com.heroicgameslauncher.hgl
