@@ -5,6 +5,12 @@
 ImageMagick
 NetworkManager
 alsa-utils
+# /usr/share/swcatalog/xml/*.xml.gz, which omarchy-pkg-search-index reads to map
+# AppStream component IDs to Fedora package names -- the join key the install
+# menu deduplicates on. It arrives transitively today, but a script that needs a
+# file must not depend on that: without it the dedupe silently stops marking
+# anything and the menu goes back to offering the same app twice.
+appstream-data
 avahi
 bash-completion
 bat
