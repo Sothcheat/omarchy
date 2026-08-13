@@ -40,6 +40,8 @@ for target in "$shim_dir"/omarchy-*; do
   fi
 done
 
+rm -f "$HOME/.config/omarchy/hooks/post-update.d/90-omarchy-log-reshim"
+
 echo "Restored $restored command(s)"
 (( missing > 0 )) && echo "$missing could not be restored -- re-run ./install.sh --force" >&2
 echo "The log at ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/command-log was left in place."

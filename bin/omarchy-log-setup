@@ -63,8 +63,27 @@ for real in "$shim_dir"/omarchy-*; do
   ((linked++)) || true
 done
 
+# `omarchy update` redeploys /usr/share/omarchy/bin, which replaces every shim
+# with a real file and stops recording -- silently, mid-measurement, which is
+# the one way to lose data here without noticing. A post-update hook puts them
+# back. omarchy-update runs `omarchy-hook post-update` and holds a sudo
+# credential by then, so this needs no extra prompt.
+hook_dir="$HOME/.config/omarchy/hooks/post-update.d"
+hook_file="$hook_dir/90-omarchy-log-reshim"
+mkdir -p "$hook_dir"
+cat >"$hook_file" <<'HOOK'
+#!/bin/bash
+# Written by omarchy-log-setup. Re-applies the command-logging shims, which an
+# update removes by redeploying /usr/share/omarchy/bin. Removed by
+# omarchy-log-teardown.
+[[ -n ${OMARCHY_LOG_COMMANDS:-} ]] || exit 0
+omarchy-log-setup >/dev/null 2>&1 || true
+HOOK
+chmod 0755 "$hook_file"
+
 echo "Shimmed $linked command(s); $already already shimmed; $skipped skipped"
 echo "Log file: $log_file"
+echo "Re-shim hook: $hook_file"
 cat <<'INSTRUCTIONS'
 
 Nothing is recorded until OMARCHY_LOG_COMMANDS is set. Until then every shim
