@@ -1,77 +1,84 @@
 #!/bin/bash
 
-# omarchy:summary=Build the command-logging shim directory and explain how to switch logging on
+# omarchy:summary=Turn on command-usage logging by shimming /usr/bin/omarchy-*
 # omarchy:group=log
 # omarchy:examples=omarchy log setup
+# omarchy:requires-sudo=true
 
-# Fedora-port addition. Creates one symlink per omarchy-* command, all pointing
-# at omarchy-log-shim, in a directory meant to go in front of /usr/bin on PATH.
+# Replaces each /usr/bin/omarchy-* with a symlink to omarchy-log-shim, which
+# logs and then execs the identical copy already at /usr/share/omarchy/bin.
+# Nothing is moved and nothing is copied, so the original program is never at
+# risk -- see omarchy-log-shim for why PATH interception does not work here.
 #
-# Why a shim farm rather than logging in the dispatcher alone: almost nothing
-# reaches a command through `omarchy <group> <command>`. Measured on this tree,
-# of 258 menu actions 0 go through the dispatcher and 251 exec the binary
-# directly, and of 181 keybinds 0 use the dispatcher and 81 exec the binary
-# directly. Dispatcher-only logging would record shell typing and essentially
-# nothing else.
-#
-# Idempotent: re-running refreshes the farm against whatever is installed now
-# and removes links for commands that no longer exist.
+# Idempotent: re-running re-links anything new and leaves existing shims alone.
+# Undo with omarchy-log-teardown, which restores every entry from the same
+# /usr/share/omarchy/bin copies.
 
 set -euo pipefail
 
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
-shim_dir="$state_dir/logwrap"
 log_file="$state_dir/command-log"
+real_dir="/usr/share/omarchy/bin"
+shim="/usr/bin/omarchy-log-shim"
 
-mkdir -p "$shim_dir"
+[[ -d $real_dir ]] || {
+  echo "Error: $real_dir not found; is Omarchy deployed?" >&2
+  exit 1
+}
+[[ -x $shim ]] || {
+  echo "Error: $shim not found; deploy this branch first" >&2
+  exit 1
+}
 
-# Stale links first, so a removed command stops being shimmed.
-removed=0
-for link in "$shim_dir"/*; do
-  [[ -L $link ]] || continue
-  [[ -x "/usr/bin/${link##*/}" ]] && continue
-  rm -f "$link"
-  ((removed++)) || true
-done
+sudo_prefix=(sudo)
+((EUID == 0)) && sudo_prefix=()
+
+mkdir -p "$state_dir"
+touch "$log_file" 2>/dev/null || true
 
 linked=0
-for binary in /usr/bin/omarchy-*; do
-  [[ -x $binary ]] || continue
-  name=${binary##*/}
+already=0
+skipped=0
 
-  # Never shim the shim, or an invocation would loop through itself.
+for real in "$real_dir"/omarchy-*; do
+  [[ -f $real && -x $real ]] || continue
+  name=${real##*/}
+  target="/usr/bin/$name"
+
+  # Never shim the shim, or every command would loop through itself.
   [[ $name == "omarchy-log-shim" ]] && continue
 
-  ln -sfn /usr/bin/omarchy-log-shim "$shim_dir/$name"
+  if [[ -L $target && $(readlink -f "$target") == "$(readlink -f "$shim")" ]]; then
+    ((already++)) || true
+    continue
+  fi
+
+  # Only ever replace something the real copy can stand in for.
+  [[ -e $target ]] || { ((skipped++)) || true; continue; }
+
+  "${sudo_prefix[@]}" ln -sfn "$shim" "$target"
   ((linked++)) || true
 done
 
-touch "$log_file" 2>/dev/null || true
-
-echo "Shimmed $linked command(s) in $shim_dir"
-(( removed > 0 )) && echo "Removed $removed stale link(s)"
+echo "Shimmed $linked command(s); $already already shimmed; $skipped skipped"
 echo "Log file: $log_file"
-cat <<INSTRUCTIONS
+cat <<'INSTRUCTIONS'
 
-Logging is off until both of these are true:
+Nothing is recorded until OMARCHY_LOG_COMMANDS is set. Until then every shim
+execs straight through, which is one string test per command.
 
-  1. $shim_dir comes before /usr/bin on PATH
-  2. OMARCHY_LOG_COMMANDS is set
-
-To turn it on for every session, including keybinds and menu actions, which
-inherit the uwsm session environment:
+Turn recording on for every session -- shell, keybinds and menu actions alike:
 
   mkdir -p ~/.config/environment.d
-  cat > ~/.config/environment.d/90-omarchy-command-log.conf <<'EOF'
-  OMARCHY_LOG_COMMANDS=1
-  PATH=$shim_dir:${PATH}
-  EOF
+  printf 'OMARCHY_LOG_COMMANDS=1\n' > ~/.config/environment.d/90-omarchy-command-log.conf
 
 Then log out and back in. Read the results with:
 
   omarchy log summary
+  omarchy log summary --zero      # also lists what was never invoked
 
-To stop logging, delete that file and log out and back in. Nothing else needs
-undoing: without the variable the shims exec straight through, and without the
-PATH entry they are never reached at all.
+Turn recording off by deleting that file and logging out. Remove the shims
+entirely with:
+
+  omarchy log teardown
 INSTRUCTIONS

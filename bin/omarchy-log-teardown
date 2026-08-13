@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# omarchy:summary=Remove the command-usage logging shims and restore /usr/bin/omarchy-*
+# omarchy:group=log
+# omarchy:examples=omarchy log teardown
+# omarchy:requires-sudo=true
+
+# The exact inverse of omarchy-log-setup. Every shimmed entry is restored from
+# /usr/share/omarchy/bin, which is where the real program has been all along, so
+# this needs no backup and cannot restore a stale version.
+#
+# Leaves the log file alone: the recording is the point of having done this.
+
+set -euo pipefail
+
+real_dir="/usr/share/omarchy/bin"
+shim="/usr/bin/omarchy-log-shim"
+
+sudo_prefix=(sudo)
+((EUID == 0)) && sudo_prefix=()
+
+restored=0
+missing=0
+
+for target in /usr/bin/omarchy-*; do
+  [[ -L $target ]] || continue
+  [[ $(readlink -f "$target") == "$(readlink -f "$shim")" ]] || continue
+
+  name=${target##*/}
+  real="$real_dir/$name"
+
+  if [[ -f $real && -x $real ]]; then
+    "${sudo_prefix[@]}" install -m 0755 "$real" "$target"
+    ((restored++)) || true
+  else
+    echo "Warning: no real copy for $name at $real; leaving the shim in place" >&2
+    ((missing++)) || true
+  fi
+done
+
+echo "Restored $restored command(s)"
+(( missing > 0 )) && echo "$missing could not be restored -- re-run ./install.sh --force" >&2
+echo "The log at ${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/command-log was left in place."
+exit 0

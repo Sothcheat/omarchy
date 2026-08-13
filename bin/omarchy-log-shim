@@ -6,27 +6,36 @@
 
 # Fedora-port addition, for a measurement period rather than for normal use.
 #
-# Every symlink in the shim directory points here, so $0 is the name of the
-# command actually asked for. Log it, then hand over to the real binary.
+# When logging is set up, every /usr/bin/omarchy-* is a symlink to this file, so
+# $0 names the command actually asked for. The real program is the identical
+# copy the deploy step already leaves in /usr/share/omarchy/bin, so enabling
+# logging moves no files and loses nothing.
 #
-# This sits in front of every omarchy-* command when the shim directory is on
-# PATH, so it is written to be impossible to fail usefully:
+# Interception is done here rather than by putting a shim directory on PATH,
+# because PATH does not work for the paths that matter. Measured on a clean
+# Fedora 44 VM with the shim directory first on the session PATH and the
+# variable set: SUPER+K fired but logged nothing, `hyprctl dispatch exec` logged
+# nothing, and `uwsm-app -- omarchy-version` logged nothing -- uwsm-app resolves
+# the binary itself instead of leaving it to PATH, and the systemd user manager
+# puts /usr/share/omarchy/bin ahead of anything a user prepends. Replacing the
+# /usr/bin entry is the only interception that does not depend on who resolved
+# the name or which environment they resolved it in.
+#
+# This sits in front of every omarchy-* command, so it is written to be
+# impossible to fail usefully:
 #
 #   - the exec happens whatever the logging did, including if the log is
-#     unwritable, the directory is gone, or the disk is full
-#   - logging is skipped entirely unless OMARCHY_LOG_COMMANDS is set, so an
-#     inherited PATH with no variable costs one string test
-#   - the timestamp uses bash's printf %(...)T builtin rather than date(1), so
-#     nothing forks
-#   - the real binary is addressed by absolute path, so the shim can never
+#     unwritable, its directory is gone, or the disk is full
+#   - logging is skipped entirely unless OMARCHY_LOG_COMMANDS is set, so a
+#     shimmed system with the variable unset costs one string test
+#   - the timestamp uses bash's printf %(...)T builtin, so nothing forks
+#   - the real program is addressed by absolute path, so this can never
 #     re-enter itself no matter what PATH says
 #
-# The dispatcher logs separately (bin/omarchy, log_invocation) because
-# `omarchy <group> <command>` execs an absolute path and never passes through a
-# shim. The two paths are mutually exclusive; an invocation is recorded once.
+# Undo with: omarchy log teardown
 
 name=${0##*/}
-real="/usr/bin/$name"
+real="/usr/share/omarchy/bin/$name"
 
 if [[ -n ${OMARCHY_LOG_COMMANDS:-} ]]; then
   {
@@ -37,7 +46,8 @@ if [[ -n ${OMARCHY_LOG_COMMANDS:-} ]]; then
 fi
 
 [[ -x $real ]] || {
-  echo "omarchy-log-shim: no such command: $name" >&2
+  echo "omarchy-log-shim: real command missing: $real" >&2
+  echo "Restore with: omarchy log teardown" >&2
   exit 127
 }
 
