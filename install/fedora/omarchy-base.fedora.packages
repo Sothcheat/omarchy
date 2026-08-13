@@ -71,6 +71,10 @@ less
 libpq
 libreoffice
 libsecret
+# Provides xkbcli, which omarchy-menu-keybindings compiles the keymap with to
+# turn `code:NN` binds into readable symbols. Arch ships it inside
+# libxkbcommon; Fedora splits the tools into their own package.
+libxkbcommon-utils
 libyaml
 llvm
 luarocks
@@ -89,6 +93,14 @@ omacut
 omawrite
 omedora-nerd-fonts
 pamixer
+# omarchy-menu, omarchy-menu-input and omarchy-menu-select all build their IPC
+# payload with `perl -MJSON::PP`. JSON::PP has been a Perl core module since
+# 5.14, so Arch's single `perl` package carries it and no manifest anywhere
+# lists it. Fedora splits perl into subpackages and perl-interpreter -- which is
+# all that arrives transitively here -- does not pull it. Without this the menu
+# helpers die at their first perl call under `set -euo pipefail`, which is what
+# made SUPER+K open nothing.
+perl-JSON-PP
 pinta
 plocate
 plymouth
