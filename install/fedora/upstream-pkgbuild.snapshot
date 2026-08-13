@@ -26,6 +26,7 @@ default/snapper/root
 default/systemd/system-sleep/unmount-fuse
 default/systemd/user/app.slice.d/10-oomd.conf
 default/systemd/user/bt-agent.service
+default/systemd/user/omarchy-crash-watch.service
 default/systemd/user/omarchy-fcitx5.service
 default/systemd/user/omarchy-migrate-notify.service
 default/systemd/user/omarchy-recover-internal-monitor.service

@@ -53,7 +53,7 @@ install -Dm644 "$SRC/default/applications/mimeapps.list" \
 install -d /usr/lib/systemd/user
 for unit in bt-agent omarchy-sleep-lock omarchy-recover-internal-monitor \
             omarchy-migrate-notify omarchy-tailscale-receive omarchy-fcitx5 \
-            omarchy-speaker-tuning; do
+            omarchy-speaker-tuning omarchy-crash-watch; do
   src="$SRC/default/systemd/user/$unit.service"
   [[ -f $src ]] && install -m 0644 "$src" "/usr/lib/systemd/user/$unit.service"
 done
