@@ -120,8 +120,14 @@ Also not working or not proven:
 - **`omarchy-hw-webcam` calls `v4l2-ctl` but nothing installs `v4l-utils`** — an upstream
   bug present on every distro. Webcam detection silently reports "no webcam". Left alone
   deliberately, so it stays diffable against upstream.
-- **`SUPER+K`** (the keybindings cheatsheet) fires but produces no visible window.
-  Unexplained; the other keybindings work.
+- **The screensaver spams `File not found` and respawns in a tight loop on a fresh
+  install.** `omarchy-screensaver:26` runs `tte -i ~/.config/omarchy/branding/screensaver.txt`
+  inside `while true`, and nothing on a fresh install creates that file — not in this fork
+  and not in `upstream/quattro`. The only thing that writes it is
+  `omarchy-upgrade-to-quattro:2041`, so an upgraded machine has it and never sees this.
+  Style > Screensaver > Restore Default does not fix it either: it `cp`s without
+  `mkdir -p`. **Upstream bug, left alone** so this stays diffable. Workaround:
+  `mkdir -p ~/.config/omarchy/branding && cp /usr/share/omarchy/logo.txt ~/.config/omarchy/branding/screensaver.txt`
 
 ## How this differs from upstream
 

@@ -135,6 +135,12 @@ tree-sitter-cli
 udiskie
 ufw
 unzip
+# /usr/bin/script. omarchy-update:12 re-execs itself under it to tee the whole
+# update into /tmp/omarchy-update.log, so without it `omarchy update` exits 127
+# before doing anything at all. Arch ships script inside util-linux, which every
+# system already has; Fedora splits it into its own subpackage that a minimal
+# install does not pull.
+util-linux-script
 usage
 uwsm
 whois
