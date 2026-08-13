@@ -31,11 +31,14 @@ if [[ ${1:-} == "-y" ]] || omarchy-update-confirm; then
   omarchy-update-stay-awake start
 
   omarchy-update-dev
-  omarchy-update-keyring
   omarchy-update-system-pkgs
   omarchy-migrate
   omarchy-hook post-update
-  omarchy-update-aur-pkgs
+  # Upstream runs omarchy-update-keyring before the system upgrade and
+  # omarchy-update-aur-pkgs after it. Neither has a Fedora meaning: dnf has no
+  # separate keyring to refresh, and there is no AUR. Flathub is the second
+  # package source here, so it takes the slot the AUR step held.
+  omarchy-update-flatpaks
   omarchy-update-mise
   omarchy-update-orphan-pkgs
 

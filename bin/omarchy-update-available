@@ -2,6 +2,20 @@
 
 # omarchy:summary=Check whether Omarchy updates are available.
 
+# Fedora redesign. Upstream asks two questions: is the dev checkout behind, and
+# is a newer `omarchy`/`omarchy-dev` package waiting in the Omarchy repo. The
+# second has no Fedora answer -- this port deploys from a git checkout into
+# /usr/share/omarchy and there is no Omarchy RPM to compare a version against,
+# so the pacman/checkupdates path could only ever report "up to date".
+#
+# The question that does carry over is the one the bar widget is really asking:
+# does `omarchy update` have anything to do. On Fedora that is dnf's upgrade set
+# plus Flathub, which are exactly the two sources omarchy-update touches.
+#
+# Runs unprivileged on a 6-hour timer from shell/plugins/bar/widgets/
+# SystemUpdate.qml, so it must not need root and must not write system state.
+# `dnf check-update` reads cached metadata and exits 100 when upgrades exist.
+
 set -euo pipefail
 
 updates=()
@@ -20,19 +34,25 @@ if [[ $OMARCHY_PATH != "/usr/share/omarchy" ]]; then
   fi
 fi
 
-package=""
-if pacman -Qq omarchy-dev >/dev/null 2>&1; then
-  package=omarchy-dev
-elif pacman -Qq omarchy >/dev/null 2>&1; then
-  package=omarchy
+# Header line ("Upgrades") and the indented continuation lines that list what an
+# upgrade obsoletes are both skipped; only left-anchored rows are packages.
+system_count=$(dnf -q check-update 2>/dev/null | grep -cE '^[a-zA-Z0-9][^ ]*\.[a-z0-9_]+ ' || true)
+if (( system_count > 0 )); then
+  package_label=packages
+  (( system_count == 1 )) && package_label=package
+  updates+=("$system_count system $package_label")
 fi
 
-if [[ -n $package ]]; then
-  update=$(checkupdates --nocolor 2>/dev/null | awk -v package="$package" '$1 == package { print; exit }' || true)
-fi
-
-if [[ -n ${update:-} ]]; then
-  updates+=("$update")
+# Restricted to flathub: a bare `flatpak remote-ls --updates` also queries the
+# OCI-backed `fedora` remote, which refuses unprivileged summary generation and
+# turns a clean check into an error.
+if omarchy-cmd-present flatpak; then
+  flatpak_count=$(flatpak remote-ls flathub --updates --columns=application 2>/dev/null | grep -c . || true)
+  if (( flatpak_count > 0 )); then
+    flatpak_label=flatpaks
+    (( flatpak_count == 1 )) && flatpak_label=flatpak
+    updates+=("$flatpak_count $flatpak_label")
+  fi
 fi
 
 if (( ${#updates[@]} > 0 )); then

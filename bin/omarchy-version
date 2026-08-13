@@ -17,11 +17,12 @@ if [[ $omarchy_path != "/usr/share/omarchy" ]]; then
   exit 0
 fi
 
-# The edge channel installs omarchy-dev instead of omarchy, so check both.
-for package in omarchy-dev omarchy; do
-  version=$(pacman -Q "$package" 2>/dev/null | awk '{ print $2 }')
-  [[ -n $version ]] && break
-done
+# Upstream reads the version out of the omarchy/omarchy-dev package, because on
+# Arch Omarchy is installed by pacman. This port deploys the tree to the same
+# path from a git checkout, so there is no package to ask -- but the version it
+# would have reported is already in the tree, which is where the packaging read
+# it from in the first place.
+version=$(cat "$omarchy_path/version" 2>/dev/null || true)
 
 [[ -n $version ]] || exit 1
 

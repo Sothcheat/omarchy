@@ -2,4 +2,7 @@
 
 # omarchy:summary=Print when system packages were last upgraded
 
-date -d "$(grep upgraded /var/log/pacman.log | tail -1 | sed -E 's/\[([^]]+)\].*/\1/')" "+%A, %B %d %Y at %H:%M"
+# Fedora keeps no equivalent of /var/log/pacman.log's "upgraded" lines, but the
+# rpm database records an install time per package, and the most recent one is
+# the same fact: when packages were last touched.
+date -d "$(rpm -qa --qf '%{INSTALLTIME}\n' | sort -rn | head -1 | xargs -r -I{} date -d @{})" "+%A, %B %d %Y at %H:%M"

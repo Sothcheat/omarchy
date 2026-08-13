@@ -12,19 +12,12 @@ if [[ $OMARCHY_PATH != "/usr/share/omarchy" ]]; then
   exit 0
 fi
 
-# omarchy-dev / omarchy-settings-dev are only shipped from the edge package
-# repo, so their presence alone means edge. omarchy / omarchy-settings come
-# from either the stable or rc mirror, distinguished by omarchy-version-channel
-# (which reports the mirror as its first token).
-if pacman -Q omarchy-dev omarchy-settings-dev >/dev/null 2>&1; then
-  echo edge
-elif pacman -Q omarchy omarchy-settings >/dev/null 2>&1; then
-  channel=$(omarchy-version-channel 2>/dev/null | awk '{ print $1 }')
-  case "$channel" in
-    stable) echo stable ;;
-    rc) echo rc ;;
-    *) echo unknown ;;
-  esac
-else
-  echo unknown
-fi
+# Upstream distinguishes edge/rc/stable by which Omarchy packages are installed
+# and which Omarchy mirror /etc/pacman.d/mirrorlist points at. This port has
+# neither: the tree is deployed from a git checkout and its package sources are
+# Fedora plus two pinned COPRs, which have no channel dimension at all.
+#
+# Note this line is reached, not dead. The guard above returns early only when
+# $OMARCHY_PATH is somewhere other than /usr/share/omarchy, and this port
+# deploys to exactly that path.
+echo fedora

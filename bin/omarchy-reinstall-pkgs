@@ -1,18 +1,35 @@
 #!/bin/bash
 
-# omarchy:summary=Reinstall all default Omarchy packages from the stable channel
+# omarchy:summary=Reinstall all default Omarchy packages
 # omarchy:requires-sudo=true
 
 set -e
 
-# Reinstall all default Omarchy packages from the stable channel and downgrade any packages that are too new.
+# Fedora translation. Two of upstream's three steps do not carry over:
+#
+#   omarchy-refresh-pacman  -- repoints pacman at Omarchy's stable mirrors.
+#                              Fedora's sources are fixed by
+#                              install/fedora/repos.sh and have no channels.
+#   pacman -Suu             -- downgrades anything newer than the stable
+#                              channel. Same reason: nothing to downgrade to.
+#
+# What remains is the step that means something: make sure every package in the
+# manifest is present. The manifest is the Fedora translation, not upstream's
+# Arch list, or this would try to install package names that do not exist here.
 
-# Set the package repository to the stable mirrors
-omarchy-refresh-pacman
+manifest="$OMARCHY_PATH/install/fedora/omarchy-base.fedora.packages"
 
-# Downgrade any packages to the stable setup
-sudo env OMARCHY_UPDATE_PACMAN=1 pacman -Suu --noconfirm
+[[ -f $manifest ]] || {
+  echo "Error: Fedora package manifest not found at $manifest" >&2
+  exit 1
+}
 
-# Ensure all packages are installed
-mapfile -t packages < <(grep -v '^#' "$OMARCHY_PATH/install/omarchy-base.packages" | grep -v '^$')
-sudo env OMARCHY_UPDATE_PACMAN=1 pacman -Syu --noconfirm --needed "${packages[@]}"
+mapfile -t packages < <(sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$manifest")
+
+(( ${#packages[@]} )) || {
+  echo "Error: $manifest listed no packages" >&2
+  exit 1
+}
+
+echo -e "\e[32m\nReinstalling ${#packages[@]} default packages\e[0m"
+sudo dnf -y install "${packages[@]}"

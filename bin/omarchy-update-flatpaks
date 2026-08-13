@@ -1,0 +1,34 @@
+#!/bin/bash
+
+# omarchy:summary=Update installed Flatpak applications
+# omarchy:group=update
+# omarchy:requires-sudo=true
+
+# Takes the slot omarchy-update-aur-pkgs holds upstream. There is no AUR on
+# Fedora, but this port does have a second package source that dnf never
+# touches -- Flathub, which install/fedora/flatpak.sh adds and the install menu
+# installs from -- and it needs updating in the same pass.
+#
+# Installs are --system (see install/fedora/flatpak.sh), so the update needs
+# root. Upstream's yay step shells out to sudo for the same reason.
+
+if omarchy-cmd-missing flatpak; then
+  exit 0
+fi
+
+# Nothing installed from any remote: stay silent rather than print an empty
+# section, matching upstream's `pacman -Qem` guard.
+[[ -n $(flatpak list --app --columns=application 2>/dev/null) ]] || exit 0
+
+echo -e "\e[32m\nUpdate Flatpak applications\e[0m"
+
+# Refresh appstream first so a rename or a new remote branch is seen. Failure is
+# tolerated: it only costs metadata freshness, not the update itself.
+sudo flatpak update --appstream --noninteractive >/dev/null 2>&1 || true
+
+if ! sudo flatpak update -y --noninteractive; then
+  echo -e "\e[31mFlatpak update failed\e[0m" >&2
+  exit 1
+fi
+
+echo

@@ -1,22 +1,19 @@
 #!/bin/bash
 
-# omarchy:summary=Ensure the Omarchy and Arch keyring packages are installed and populated
+# omarchy:summary=Not applicable on Fedora; package signing keys are handled by dnf
 # omarchy:requires-sudo=true
 
-if omarchy-pkg-missing omarchy-keyring || ! sudo pacman-key --list-keys 40DFB630FF42BCFFB047046CF0134EE680CAC571 &>/dev/null; then
-  sudo pacman-key --recv-keys 40DFB630FF42BCFFB047046CF0134EE680CAC571 --keyserver keys.openpgp.org
-  sudo pacman-key --lsign-key 40DFB630FF42BCFFB047046CF0134EE680CAC571
+# Upstream runs pacman-key here to trust the Omarchy signing key and to refresh
+# archlinux-keyring, because pacman keeps its own GPG store that a package
+# update can leave stale.
+#
+# Neither exists on Fedora. `archlinux-keyring` and `omarchy-keyring` are Arch
+# packages, and dnf has no separate keyring to refresh: each repository declares
+# its own gpgkey= and dnf imports it on first use. install/fedora/repos.sh sets
+# that up for both pinned COPRs, with gpgcheck=1.
+#
+# Kept as a no-op rather than deleted so the command still exists for anything
+# that calls it, and so the reason travels with the file. Removed from the
+# omarchy-update sequence. See runtime-audit.md.
 
-  # This is generally not a good idea, but this is a special case because we're going to be updating
-  # the full set of packages in omarchy-update-system-pkgs right after this (and it needs latest keyring)!
-  sudo pacman -Sy
-  omarchy-pkg-add omarchy-keyring
-
-  sudo pacman-key --list-keys 40DFB630FF42BCFFB047046CF0134EE680CAC571
-fi
-
-# Ensure we have the latest archlinux-keyring, maintainer keys might have changed
-# Always reinstall, as the keyring can be updated without a package version bump.
-echo -e "\e[32m\nUpdate Arch signing keys\e[0m"
-sudo pacman -Sy --noconfirm archlinux-keyring >/dev/null 2> >(grep -vE '^warning: archlinux-keyring-[^ ]+ is up to date -- reinstalling$' >&2)
-echo "Keys are correct"
+exit 0

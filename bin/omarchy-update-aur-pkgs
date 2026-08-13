@@ -1,14 +1,16 @@
 #!/bin/bash
 
-# omarchy:summary=Update AUR packages if any are installed
+# omarchy:summary=Not applicable on Fedora; see omarchy-update-flatpaks
 
-if pacman -Qem >/dev/null; then
-  if omarchy-pkg-aur-accessible; then
-    echo -e "\e[32m\nUpdate AUR packages\e[0m"
-    yay -Sua --noconfirm --cleanafter --ignore gcc14,gcc14-libs
-    echo
-  else
-    echo -e "\e[31m\nAUR is unavailable (so skipping updates)\e[0m"
-    echo
-  fi
-fi
+# Upstream upgrades AUR packages here with `yay -Sua`. The AUR is an Arch
+# institution with no Fedora counterpart -- not a missing tool but a missing
+# concept, so there is nothing to translate.
+#
+# The slot it occupied in omarchy-update is not empty, though: this port's
+# second package source is Flathub, and omarchy-update-flatpaks now runs there.
+#
+# Kept as a no-op rather than deleted so the command still exists for anything
+# that calls it -- omarchy-upgrade-to-quattro:1230 does, guarded by command -v.
+# See runtime-audit.md.
+
+exit 0
