@@ -135,6 +135,21 @@ tree-sitter-cli
 udiskie
 ufw
 unzip
+# --- arrives only as a Fedora "Recommends" -------------------------------
+# Each of these provides a binary Omarchy invokes unguarded, and each is pulled
+# in today only as a weak dependency of something else. `dnf` installs weak deps
+# by default, so they are present -- but a machine with install_weak_deps=False,
+# or a Fedora rebuild that drops the Recommends, loses them silently and the
+# call site fails with "command not found". requirements.md checked only that
+# they were present after an install, which is why it concluded pinning them
+# would be redundant; that conclusion did not distinguish a hard dependency from
+# a Recommends. See split-packages.md.
+docker-compose-switch
+kitty
+kitty-kitten
+pulseaudio-utils
+upower
+xdg-utils
 # /usr/bin/script. omarchy-update:12 re-execs itself under it to tee the whole
 # update into /tmp/omarchy-update.log, so without it `omarchy update` exits 127
 # before doing anything at all. Arch ships script inside util-linux, which every

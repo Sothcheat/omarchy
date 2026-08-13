@@ -157,12 +157,56 @@ Item {
     NumberAnimation { target: root; property: "shakeOffset"; to: 8; duration: 50; easing.type: Easing.InOutQuad }
     NumberAnimation { target: root; property: "shakeOffset"; to: 0; duration: 55; easing.type: Easing.OutQuad }
   }
+  // Upstream reads /etc/pam.d/polkit-1 only, which is where Arch's polkit
+  // installs its stack. Fedora 41 moved vendor-supplied PAM configs to
+  // /usr/lib/pam.d/ and reserved /etc/pam.d/ for administrator overrides, so on
+  // Fedora that path does not exist at all:
+  //
+  //   $ ls /etc/pam.d/polkit-1
+  //   ls: cannot access '/etc/pam.d/polkit-1': No such file or directory
+  //   $ rpm -ql polkit | grep pam
+  //   /usr/lib/pam.d/polkit-1
+  //
+  // onLoadFailed then pinned fingerprintConfigured to false, so the polkit
+  // dialog could never offer fingerprint authentication no matter what the
+  // stack said. Both paths are read, and the /etc override wins when present --
+  // which is the same precedence PAM itself applies.
+  // Which of the two files actually supplied the stack, so a later load of the
+  // other one cannot overwrite a higher-precedence answer. FileView has no
+  // "did this load" property anything else in the shell relies on, so the state
+  // is tracked here rather than read back off the view.
+  property bool polkitPamFromOverride: false
+
   FileView {
+    id: polkitPamOverride
     path: "/etc/pam.d/polkit-1"
     watchChanges: true
     printErrors: false
-    onLoaded: root.loadPamConfig(text())
-    onLoadFailed: root.fingerprintConfigured = false
+    onLoaded: {
+      root.polkitPamFromOverride = true
+      root.loadPamConfig(text())
+    }
+    onLoadFailed: {
+      root.polkitPamFromOverride = false
+      root.loadPamConfig(polkitPamVendor.loadedText)
+    }
+    onFileChanged: reload()
+  }
+
+  FileView {
+    id: polkitPamVendor
+    property string loadedText: ""
+    path: "/usr/lib/pam.d/polkit-1"
+    watchChanges: true
+    printErrors: false
+    onLoaded: {
+      loadedText = text()
+      if (!root.polkitPamFromOverride) root.loadPamConfig(loadedText)
+    }
+    onLoadFailed: {
+      loadedText = ""
+      if (!root.polkitPamFromOverride) root.fingerprintConfigured = false
+    }
     onFileChanged: reload()
   }
 
