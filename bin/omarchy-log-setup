@@ -1,0 +1,77 @@
+#!/bin/bash
+
+# omarchy:summary=Build the command-logging shim directory and explain how to switch logging on
+# omarchy:group=log
+# omarchy:examples=omarchy log setup
+
+# Fedora-port addition. Creates one symlink per omarchy-* command, all pointing
+# at omarchy-log-shim, in a directory meant to go in front of /usr/bin on PATH.
+#
+# Why a shim farm rather than logging in the dispatcher alone: almost nothing
+# reaches a command through `omarchy <group> <command>`. Measured on this tree,
+# of 258 menu actions 0 go through the dispatcher and 251 exec the binary
+# directly, and of 181 keybinds 0 use the dispatcher and 81 exec the binary
+# directly. Dispatcher-only logging would record shell typing and essentially
+# nothing else.
+#
+# Idempotent: re-running refreshes the farm against whatever is installed now
+# and removes links for commands that no longer exist.
+
+set -euo pipefail
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+shim_dir="$state_dir/logwrap"
+log_file="$state_dir/command-log"
+
+mkdir -p "$shim_dir"
+
+# Stale links first, so a removed command stops being shimmed.
+removed=0
+for link in "$shim_dir"/*; do
+  [[ -L $link ]] || continue
+  [[ -x "/usr/bin/${link##*/}" ]] && continue
+  rm -f "$link"
+  ((removed++)) || true
+done
+
+linked=0
+for binary in /usr/bin/omarchy-*; do
+  [[ -x $binary ]] || continue
+  name=${binary##*/}
+
+  # Never shim the shim, or an invocation would loop through itself.
+  [[ $name == "omarchy-log-shim" ]] && continue
+
+  ln -sfn /usr/bin/omarchy-log-shim "$shim_dir/$name"
+  ((linked++)) || true
+done
+
+touch "$log_file" 2>/dev/null || true
+
+echo "Shimmed $linked command(s) in $shim_dir"
+(( removed > 0 )) && echo "Removed $removed stale link(s)"
+echo "Log file: $log_file"
+cat <<INSTRUCTIONS
+
+Logging is off until both of these are true:
+
+  1. $shim_dir comes before /usr/bin on PATH
+  2. OMARCHY_LOG_COMMANDS is set
+
+To turn it on for every session, including keybinds and menu actions, which
+inherit the uwsm session environment:
+
+  mkdir -p ~/.config/environment.d
+  cat > ~/.config/environment.d/90-omarchy-command-log.conf <<'EOF'
+  OMARCHY_LOG_COMMANDS=1
+  PATH=$shim_dir:${PATH}
+  EOF
+
+Then log out and back in. Read the results with:
+
+  omarchy log summary
+
+To stop logging, delete that file and log out and back in. Nothing else needs
+undoing: without the variable the shims exec straight through, and without the
+PATH entry they are never reached at all.
+INSTRUCTIONS

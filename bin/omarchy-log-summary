@@ -1,0 +1,72 @@
+#!/bin/bash
+
+# omarchy:summary=Summarise recorded command invocations, most used first
+# omarchy:group=log
+# omarchy:args=[--since <date>] [--source cli|shim] [--zero]
+# omarchy:examples=omarchy log summary | omarchy log summary --since 2026-08-01 | omarchy log summary --zero
+
+# Fedora-port addition. Reads the append-only log omarchy-log-shim and the
+# dispatcher write, and reports raw counts. Nothing is deduplicated -- how often
+# a command is run is the measurement.
+#
+# --zero additionally lists every installed omarchy-* command that was never
+# invoked, which is the half of the question that matters: requirements.md's
+# Set B lists 78 manifest packages with no apparent call site, and static
+# analysis cannot settle it because bin/omarchy builds command names at runtime.
+
+set -euo pipefail
+
+log_file="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/command-log"
+since=""
+source_filter=""
+show_zero=0
+
+while (($#)); do
+  case "$1" in
+    --since) since=${2:?--since needs a date}; shift 2 ;;
+    --source) source_filter=${2:?--source needs cli or shim}; shift 2 ;;
+    --zero) show_zero=1; shift ;;
+    -h | --help) echo "Usage: omarchy log summary [--since <date>] [--source cli|shim] [--zero]"; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
+  esac
+done
+
+if [[ ! -s $log_file ]]; then
+  echo "No invocations recorded yet."
+  echo "Log file: $log_file"
+  echo "Turn logging on with: omarchy log setup"
+  exit 0
+fi
+
+filtered=$(mktemp)
+trap 'rm -f "$filtered"' EXIT
+
+awk -F'\t' -v since="$since" -v src="$source_filter" '
+  NF >= 2 &&
+  (since == "" || $1 >= since) &&
+  (src   == "" || $3 == src)
+' "$log_file" >"$filtered"
+
+total=$(grep -c . "$filtered" || true)
+distinct=$(cut -f2 "$filtered" | sort -u | grep -c . || true)
+first=$(head -1 "$filtered" | cut -f1)
+last=$(tail -1 "$filtered" | cut -f1)
+
+echo "Recorded invocations: $total across $distinct distinct command(s)"
+[[ -n $first ]] && echo "Window: $first .. $last"
+echo
+
+printf '%8s  %s\n' "COUNT" "COMMAND"
+cut -f2 "$filtered" | sort | uniq -c | sort -rn |
+  while read -r count command; do
+    printf '%8s  %s\n' "$count" "$command"
+  done
+
+if ((show_zero)); then
+  echo
+  echo "Never invoked in this window:"
+  comm -23 \
+    <(find /usr/bin -maxdepth 1 -name 'omarchy-*' -printf '%f\n' 2>/dev/null | sort -u) \
+    <(cut -f2 "$filtered" | sort -u) |
+    sed 's/^/  /'
+fi

@@ -58,6 +58,7 @@ GROUP_DESCRIPTIONS[hyprland]="Hyprland window, monitor, and toggle controls"
 GROUP_DESCRIPTIONS[install]="Optional software installers"
 GROUP_DESCRIPTIONS[installed]="Installed optional service checks"
 GROUP_DESCRIPTIONS[launch]="Application launchers"
+GROUP_DESCRIPTIONS[log]="Command usage logging"
 GROUP_DESCRIPTIONS[menu]="Omarchy menu commands"
 GROUP_DESCRIPTIONS[migrate]="Migration runner"
 GROUP_DESCRIPTIONS[monitor]="Monitor status helpers"
@@ -385,6 +386,33 @@ resolve_direct_route() {
   done
 
   return 1
+}
+
+# Fedora-port addition. Records one line per invocation when
+# OMARCHY_LOG_COMMANDS is set, for the usage measurement described in
+# logging-run.md. Off by default: upstream behaviour with the variable unset is
+# a single string test and nothing else.
+#
+# Deliberately cheap and deliberately unable to fail. The timestamp uses bash's
+# printf %(...)T builtin so nothing forks, the whole block is wrapped so an
+# unwritable log cannot emit a message, and no exit status escapes -- the
+# command runs whatever happens here.
+#
+# This covers `omarchy <group> <command>`, which execs an absolute path and so
+# never passes through the PATH shim. bin/omarchy-log-shim covers the direct
+# invocations that keybinds and menu actions use. The two are mutually
+# exclusive, so an invocation is counted once.
+log_invocation() {
+  [[ -n ${OMARCHY_LOG_COMMANDS:-} ]] || return 0
+
+  {
+    local now=""
+    printf -v now '%(%Y-%m-%dT%H:%M:%S%z)T' -1
+    printf '%s\t%s\t%s\n' "$now" "$1" "cli" \
+      >>"${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/command-log"
+  } 2>/dev/null || true
+
+  return 0
 }
 
 sorted_keys() {
@@ -966,6 +994,7 @@ dispatch_fast_or_help() {
       fi
     fi
 
+    log_invocation "$DIRECT_RESOLVED_BINARY"
     exec "$binary_path" "${remaining[@]}"
   fi
 
@@ -1020,6 +1049,7 @@ dispatch_or_help() {
       return 0
     fi
 
+    log_invocation "${COMMAND_BINARY[$key]}"
     exec "$binary_path" "${remaining[@]}"
   fi
 

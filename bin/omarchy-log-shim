@@ -1,0 +1,44 @@
+#!/bin/bash
+
+# omarchy:summary=Record an invocation, then run the real command
+# omarchy:group=log
+# omarchy:hidden=true
+
+# Fedora-port addition, for a measurement period rather than for normal use.
+#
+# Every symlink in the shim directory points here, so $0 is the name of the
+# command actually asked for. Log it, then hand over to the real binary.
+#
+# This sits in front of every omarchy-* command when the shim directory is on
+# PATH, so it is written to be impossible to fail usefully:
+#
+#   - the exec happens whatever the logging did, including if the log is
+#     unwritable, the directory is gone, or the disk is full
+#   - logging is skipped entirely unless OMARCHY_LOG_COMMANDS is set, so an
+#     inherited PATH with no variable costs one string test
+#   - the timestamp uses bash's printf %(...)T builtin rather than date(1), so
+#     nothing forks
+#   - the real binary is addressed by absolute path, so the shim can never
+#     re-enter itself no matter what PATH says
+#
+# The dispatcher logs separately (bin/omarchy, log_invocation) because
+# `omarchy <group> <command>` execs an absolute path and never passes through a
+# shim. The two paths are mutually exclusive; an invocation is recorded once.
+
+name=${0##*/}
+real="/usr/bin/$name"
+
+if [[ -n ${OMARCHY_LOG_COMMANDS:-} ]]; then
+  {
+    printf -v __omarchy_now '%(%Y-%m-%dT%H:%M:%S%z)T' -1
+    printf '%s\t%s\t%s\n' "$__omarchy_now" "$name" "shim" \
+      >>"${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/command-log"
+  } 2>/dev/null || true
+fi
+
+[[ -x $real ]] || {
+  echo "omarchy-log-shim: no such command: $name" >&2
+  exit 127
+}
+
+exec "$real" "$@"
