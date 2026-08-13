@@ -1,0 +1,30 @@
+#!/bin/bash
+
+# omarchy:summary=Remove the named Flatpak applications if they're installed (otherwise ignore).
+# omarchy:group=flatpak
+# omarchy:args=<app-ids...>
+# omarchy:requires-sudo=true
+
+# Every install path needs a matching uninstall path; this is the one for
+# omarchy-flatpak-add. Naming something not installed is a no-op, matching
+# omarchy-pkg-drop's contract.
+
+(($#)) || exit 0
+
+omarchy-cmd-present flatpak || exit 0
+
+sudo_prefix=(sudo)
+((EUID == 0)) && sudo_prefix=()
+
+installed=()
+for app in "$@"; do
+  flatpak info "$app" >/dev/null 2>&1 && installed+=("$app")
+done
+
+if ((${#installed[@]})); then
+  "${sudo_prefix[@]}" flatpak uninstall --system --noninteractive --assumeyes "${installed[@]}" || exit 1
+  # Runtimes left behind by the last app that needed them.
+  "${sudo_prefix[@]}" flatpak uninstall --unused --noninteractive --assumeyes >/dev/null 2>&1 || true
+fi
+
+exit 0

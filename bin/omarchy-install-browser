@@ -4,6 +4,21 @@
 # omarchy:args=<chrome|brave|brave-origin|edge|firefox|zen>
 # omarchy:examples=omarchy install browser firefox | omarchy install browser brave
 
+# Fedora redesign. Upstream installs five of these six with
+# omarchy-pkg-aur-add, which has no Fedora counterpart -- `yay: command not
+# found` is what this script did before.
+#
+# Every one of them has a Fedora-native RPM source, and in four cases it is the
+# vendor's own repository, which is what the AUR packages repackage in the first
+# place. Zen comes from a COPR. Each repo is added here rather than in
+# install/fedora/repos.sh because none is needed unless you install that
+# browser, and repos.sh is what every machine gets.
+#
+# They stay native packages rather than Flatpaks deliberately: the menu guards
+# on `omarchy-cmd-present`, omarchy-default-browser resolves a .desktop name,
+# and omarchy-theme-set-browser writes into the browser's own policy directory.
+# A Flatpak is on none of those paths.
+
 setup_policy_directory() {
   sudo mkdir -p "$1"
   sudo chmod a+rw "$1"
@@ -33,10 +48,53 @@ setup_firefox_wayland() {
   echo "MOZ_ENABLE_WAYLAND=1" > ~/.config/environment.d/omarchy-firefox-wayland.conf
 }
 
+# Write a vendor repo definition. Idempotent: the same content is rewritten, so
+# re-running never stacks duplicates. gpgcheck stays on -- the whole reason to
+# prefer the vendor repo over an unsigned tarball.
+add_vendor_repo() {
+  local id="$1" name="$2" baseurl="$3" gpgkey="$4"
+
+  sudo tee "/etc/yum.repos.d/omarchy-$id.repo" >/dev/null <<REPO
+[$id]
+name=$name
+baseurl=$baseurl
+enabled=1
+gpgcheck=1
+repo_gpgcheck=0
+gpgkey=$gpgkey
+REPO
+}
+
+# A COPR carries far more than the one package wanted from it, so it is pinned
+# with includepkgs= exactly as install/fedora/repos.sh pins the other two.
+add_pinned_copr() {
+  local owner_project="$1" repo_id="$2" includes="$3"
+  local repo_file="/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:${repo_id}.repo"
+
+  sudo dnf -y install dnf5-plugins >/dev/null
+  sudo dnf -y copr enable "$owner_project" >/dev/null
+
+  [[ -f $repo_file ]] || {
+    echo "Error: expected COPR repo file not found: $repo_file" >&2
+    return 1
+  }
+
+  sudo sed -i '/^includepkgs=/d' "$repo_file"
+  sudo sed -i "0,/^enabled=1/s//enabled=1\nincludepkgs=${includes}/" "$repo_file"
+
+  grep -q '^includepkgs=' "$repo_file" || {
+    echo "Error: failed to pin $owner_project with includepkgs=" >&2
+    return 1
+  }
+}
+
 case $1 in
 chrome)
   echo "Installing Chrome..."
-  omarchy-pkg-aur-add google-chrome || exit 1
+  add_vendor_repo google-chrome "Google Chrome" \
+    "https://dl.google.com/linux/chrome/rpm/stable/x86_64" \
+    "https://dl.google.com/linux/linux_signing_key.pub"
+  omarchy-pkg-add google-chrome-stable || exit 1
 
   setup_policy_directory /etc/opt/chrome/policies/managed
   copy_chromium_flags ~/.config/chrome-flags.conf
@@ -45,7 +103,10 @@ chrome)
   ;;
 edge)
   echo "Installing Edge..."
-  omarchy-pkg-aur-add microsoft-edge-stable-bin || exit 1
+  add_vendor_repo microsoft-edge "Microsoft Edge" \
+    "https://packages.microsoft.com/yumrepos/edge" \
+    "https://packages.microsoft.com/keys/microsoft.asc"
+  omarchy-pkg-add microsoft-edge-stable || exit 1
 
   setup_policy_directory /etc/opt/edge/policies/managed
   copy_chromium_flags ~/.config/microsoft-edge-stable-flags.conf
@@ -54,7 +115,10 @@ edge)
   ;;
 brave)
   echo "Installing Brave..."
-  omarchy-pkg-aur-add brave-bin || exit 1
+  add_vendor_repo brave-browser "Brave Browser" \
+    "https://brave-browser-rpm-release.s3.brave.com/x86_64" \
+    "https://brave-browser-rpm-release.s3.brave.com/brave-core.asc"
+  omarchy-pkg-add brave-browser || exit 1
 
   setup_policy_directory /etc/brave/policies/managed
   copy_chromium_flags ~/.config/brave-flags.conf
@@ -62,8 +126,13 @@ brave)
   announce_browser_installed "Brave"
   ;;
 brave-origin)
+  # Brave Origin is a separately-branded build. Brave publishes an RPM for it
+  # from the same release bucket as the main browser.
   echo "Installing Brave Origin..."
-  omarchy-pkg-aur-add brave-origin-bin || exit 1
+  add_vendor_repo brave-browser "Brave Browser" \
+    "https://brave-browser-rpm-release.s3.brave.com/x86_64" \
+    "https://brave-browser-rpm-release.s3.brave.com/brave-core.asc"
+  omarchy-pkg-add brave-origin || exit 1
 
   setup_policy_directory /etc/brave/policies/managed
   copy_chromium_flags ~/.config/brave-origin-flags.conf
@@ -74,15 +143,19 @@ firefox)
   echo "Installing Firefox..."
   omarchy-pkg-add firefox || exit 1
 
-  setup_firefox_preferences /usr/lib/firefox/distribution
+  # Fedora builds Firefox into /usr/lib64, not /usr/lib.
+  setup_firefox_preferences /usr/lib64/firefox/distribution
   setup_firefox_wayland
   announce_browser_installed "Firefox"
   ;;
 zen)
   echo "Installing Zen..."
-  omarchy-pkg-aur-add zen-browser-bin || exit 1
+  add_pinned_copr sneexy/zen-browser sneexy:zen-browser "zen-browser zen-twilight" || exit 1
+  omarchy-pkg-add zen-browser || exit 1
 
-  setup_firefox_preferences /opt/zen-browser/distribution
+  # The COPR build installs to /opt/zen, where upstream's AUR package uses
+  # /opt/zen-browser.
+  setup_firefox_preferences /opt/zen/distribution
   setup_firefox_wayland
   announce_browser_installed "Zen"
   ;;

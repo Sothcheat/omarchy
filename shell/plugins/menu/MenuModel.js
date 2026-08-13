@@ -396,28 +396,41 @@ var GUARD_READERS = [
 // them everywhere, including for no arguments at all (present is true of
 // nothing, missing is not).
 //
-// `pacman -Q` resolves a name through what installed packages provide, not
-// just what they are called -- with gvim installed it reports `vim` as
-// present -- so the set has to carry provides too, or `install.editor.vim`
-// comes back and offers to install what is already there. A version
-// constraint (`bash>=1`) is not a name any set can answer, so it goes to
-// pacman itself; no shipped guard writes one.
+// Package presence resolves a name through what installed packages *provide*,
+// not just what they are called -- with gvim installed, `vim` is present -- so
+// the set has to carry provides too, or `install.editor.vim` comes back and
+// offers to install what is already there. A version constraint (`bash>=1`) is
+// not a name any set can answer, so it goes to rpm itself; no shipped guard
+// writes one.
 //
-// `pacman -Qi` wraps a long list across continuation lines whenever COLUMNS
-// is set in the environment, which a login shell may well have done, so the
-// parser follows the indented lines rather than reading the first one and
-// dropping half of what is installed.
+// Fedora port: upstream builds this set from `pacman -Qq` plus a parse of
+// `pacman -Qi`'s Provides field, which on Fedora yields nothing at all. That
+// failure is silent and inverts every guard -- `omarchy-pkg-present X` becomes
+// permanently false, emptying the whole Remove menu, and `! omarchy-pkg-present
+// X` becomes permanently true, so Install offers what is already installed.
+// Translating bin/omarchy-pkg-present to rpm was not enough: these shadows win
+// over the real commands for the batch.
+//
+// rpm answers both halves in one query -- %{NAME} plus the PROVIDENAME array --
+// so the `pacman -Qi` continuation-line parsing upstream needs has no
+// counterpart here. Measured at 52541 entries in 0.37s, which preserves the
+// reason this batch exists.
+//
+// omarchy-flatpak-present/missing are shadowed alongside them: this port has a
+// second install source, and menu entries guard on it the same way.
 function guardHelpers() {
   return 'declare -A __omarchy_pkgs=()\n'
-    + 'mapfile -t __omarchy_pkg_names < <({ pacman -Qq; LC_ALL=C pacman -Qi'
-    + " | awk '/^[A-Za-z]/ { provides = ($0 ~ /^Provides/); sub(/^[^:]*: /, \"\") }"
-    + ' provides && $0 != "None" { n = split($0, p, " ");'
-    + ' for (i = 1; i <= n; i++) { sub(/[<>=].*/, "", p[i]); print p[i] } }\'; } 2>/dev/null)\n'
+    + "mapfile -t __omarchy_pkg_names < <(rpm -qa --qf '%{NAME}\\n[%{PROVIDENAME}\\n]' 2>/dev/null)\n"
     + 'for __omarchy_pkg in "${__omarchy_pkg_names[@]}"; do __omarchy_pkgs[$__omarchy_pkg]=1; done\n'
+    + 'declare -A __omarchy_flatpaks=()\n'
+    + 'mapfile -t __omarchy_flatpak_names < <(flatpak list --app --columns=application 2>/dev/null)\n'
+    + 'for __omarchy_flatpak in "${__omarchy_flatpak_names[@]}"; do __omarchy_flatpaks[$__omarchy_flatpak]=1; done\n'
     + '__omarchy_pkg_has() { [[ -n ${__omarchy_pkgs[$1]-} ]] && return 0; '
-    + '[[ $1 == *[\\<\\>=]* ]] && { pacman -Q "$1" &>/dev/null; return; }; return 1; }\n'
+    + '[[ $1 == *[\\<\\>=]* ]] && { rpm -q --whatprovides "$1" &>/dev/null; return; }; return 1; }\n'
     + 'omarchy-pkg-present() { local p; for p in "$@"; do __omarchy_pkg_has "$p" || return 1; done; return 0; }\n'
     + 'omarchy-pkg-missing() { local p; for p in "$@"; do __omarchy_pkg_has "$p" || return 0; done; return 1; }\n'
+    + 'omarchy-flatpak-present() { local a; for a in "$@"; do [[ -n ${__omarchy_flatpaks[$a]-} ]] || return 1; done; return 0; }\n'
+    + 'omarchy-flatpak-missing() { local a; for a in "$@"; do [[ -n ${__omarchy_flatpaks[$a]-} ]] || return 0; done; return 1; }\n'
     + 'omarchy-cmd-present() { local c; for c in "$@"; do command -v "$c" &>/dev/null || return 1; done; return 0; }\n'
     + 'omarchy-cmd-missing() { local c; for c in "$@"; do command -v "$c" &>/dev/null || return 0; done; return 1; }\n'
 }

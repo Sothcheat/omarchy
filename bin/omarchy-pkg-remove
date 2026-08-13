@@ -3,9 +3,17 @@
 # omarchy:summary=Show a fuzzy-finder TUI for picking packages installed on the system to be removed.
 # omarchy:requires-sudo=true
 
+# Fedora translation of upstream's picker. Same fzf UX; `rpm -qa` replaces
+# `yay -Qqe` and dnf does the removal via omarchy-pkg-drop, which is where the
+# "only remove what is installed" contract lives.
+#
+# Upstream lists explicitly-installed packages only (-Qqe). rpm keeps no
+# equivalent flag, and dnf's own record of user-installed packages is what
+# `dnf repoquery --userinstalled` reports, so that is used here.
+
 fzf_args=(
   --multi
-  --preview 'yay -Qi {1}'
+  --preview 'dnf -q info {1}'
   --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
   --preview-label-pos='bottom'
   --preview-window 'down:65%:wrap'
@@ -15,10 +23,12 @@ fzf_args=(
   --color 'pointer:red,marker:red'
 )
 
-pkg_names=$(yay -Qqe | fzf "${fzf_args[@]}")
+pkg_names=$(dnf -q repoquery --userinstalled --qf "%{name}"'\n' 2>/dev/null | sort -u | fzf "${fzf_args[@]}")
 
 if [[ -n $pkg_names ]]; then
-  # Convert newline-separated selections to space-separated for yay
-  echo "$pkg_names" | tr '\n' ' ' | xargs sudo pacman -Rns --noconfirm
+  source omarchy-sudo-keepalive
+
+  mapfile -t selected <<<"$pkg_names"
+  omarchy-pkg-drop "${selected[@]}"
   omarchy-show-done
 fi

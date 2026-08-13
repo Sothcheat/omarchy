@@ -1,0 +1,146 @@
+#!/bin/bash
+
+# omarchy:summary=Emit the deduplicated package catalogue for one install source
+# omarchy:group=pkg
+# omarchy:args=<dnf|flatpak>
+# omarchy:hidden=true
+
+# Backs both install pickers. Upstream has two catalogues that cannot overlap --
+# pacman repos and the AUR -- so it never needed this. Fedora and Flathub
+# overlap heavily, and an app offered twice with no indication of which one you
+# are getting is worse than either alone.
+#
+# Deduplication happens here, at search time, so each row is emitted once per
+# source and carries a marker naming the other source when the same application
+# exists there too. Nothing is suppressed: both tabs still list everything their
+# own source offers. The marker is what the pickers warn on.
+#
+# The join key is the AppStream component ID. Flathub app IDs *are* AppStream
+# IDs. Fedora's catalogue (/usr/share/swcatalog/xml/*.xml.gz, from the
+# appstream-data package) carries an <id> per component alongside the <pkgname>
+# that ships it -- but most Fedora IDs are still the legacy "<binary>.desktop"
+# form rather than reverse-DNS, so an ID match alone would find almost nothing.
+# The documented fallback is the .desktop Name=, which is exactly what AppStream
+# records as <name>. Both keys normalise the same way and either can match.
+#
+# Everything is one awk pass over a preloaded key set: the Fedora side is ~69000
+# rows, and a per-row lookup that shelled out would take minutes.
+#
+# Output is TSV: install-id, display name, summary, alt-source ("" if unique).
+
+set -uo pipefail
+
+source_kind=${1:-}
+case "$source_kind" in
+  dnf | flatpak) ;;
+  *)
+    echo "Usage: omarchy-pkg-search-index <dnf|flatpak>" >&2
+    exit 1
+    ;;
+esac
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy"
+shopt -s nullglob
+SWCATALOG=(/usr/share/swcatalog/xml/*.xml.gz)
+shopt -u nullglob
+
+# id <TAB> pkgname <TAB> name, one line per Fedora AppStream component. Cached
+# against the catalogue's own mtime; appstream-data changes only when dnf
+# updates it.
+appstream_map() {
+  local cache newest
+  (( ${#SWCATALOG[@]} )) || return 0
+
+  newest=$(stat -c '%Y' "${SWCATALOG[@]}" 2>/dev/null | sort -rn | head -1)
+  cache="$CACHE_DIR/appstream-map-$newest.tsv"
+
+  if [[ -s $cache ]]; then
+    cat "$cache"
+    return 0
+  fi
+
+  mkdir -p "$CACHE_DIR" 2>/dev/null || true
+  find "$CACHE_DIR" -maxdepth 1 -name 'appstream-map-*.tsv' -delete 2>/dev/null || true
+
+  zcat "${SWCATALOG[@]}" 2>/dev/null | awk '
+    function field(line, tag,   value) {
+      value = line
+      sub(".*<" tag ">", "", value)
+      sub("</" tag ">.*", "", value)
+      return value
+    }
+    /<component/                              { id = ""; pkg = ""; nm = "" }
+    /<id>/      && id  == ""                  { id  = field($0, "id") }
+    /<pkgname>/ && pkg == ""                  { pkg = field($0, "pkgname") }
+    /<name>/    && nm  == "" && !/xml:lang/   { nm  = field($0, "name") }
+    /<\/component>/ && id != "" && pkg != ""  { printf "%s\t%s\t%s\n", id, pkg, nm }
+  ' >"$cache.$$" 2>/dev/null
+
+  mv -f "$cache.$$" "$cache" 2>/dev/null || { cat "$cache.$$"; rm -f "$cache.$$"; return 0; }
+  cat "$cache" 2>/dev/null
+}
+
+# app-id <TAB> name <TAB> summary for every Flathub application. Empty output is
+# not the same as "no such app" -- see the cold-start check in the callers.
+flathub_catalogue() {
+  omarchy-cmd-present flatpak || return 0
+  flatpak remotes --columns=name 2>/dev/null | grep -qx flathub || return 0
+  flatpak remote-ls flathub --app --columns=application,name,description 2>/dev/null
+}
+
+keys_file=$(mktemp)
+rows_file=$(mktemp)
+trap 'rm -f "$keys_file" "$rows_file"' EXIT
+
+# Shared normaliser: lowercase, drop a trailing .desktop, keep alphanumerics.
+# Defined once as an awk function string so both sides key identically.
+read -r -d '' NORMALISE <<'AWK' || true
+function normalise(value) {
+  value = tolower(value)
+  sub(/\.desktop$/, "", value)
+  gsub(/[^a-z0-9]/, "", value)
+  return value
+}
+AWK
+
+if [[ $source_kind == "dnf" ]]; then
+  flathub_catalogue |
+    awk -F'\t' "$NORMALISE"'
+      { if ($1 != "") print normalise($1); if ($2 != "") print normalise($2) }
+    ' | grep -v '^$' | sort -u >"$keys_file"
+
+  # The Fedora tab is the whole repo set, not just what carries AppStream data:
+  # it covers CLI tools, and those have no component at all. The map only
+  # supplies a display name where one exists.
+  appstream_map | awk -F'\t' 'NF >= 2 && $3 != "" { print $2 "\t" $3 }' |
+    sort -u -t$'\t' -k1,1 >"$rows_file"
+
+  # dnf5 expands \n in --qf but leaves \t as two literal characters, so the tab
+  # is passed through as a real one.
+  dnf -q repoquery --qf "%{name}$(printf '\t')%{summary}"'\n' --latest-limit=1 2>/dev/null |
+    sort -u -t$'\t' -k1,1 |
+    join -t$'\t' -a1 -1 1 -2 1 -o '1.1,2.2,1.2' - "$rows_file" |
+    awk -F'\t' -v keyfile="$keys_file" "$NORMALISE"'
+      BEGIN { while ((getline line < keyfile) > 0) seen[line] = 1 }
+      {
+        pkg = $1; display = ($2 == "" ? $1 : $2); summary = $3
+        alt = (normalise(pkg) in seen || normalise(display) in seen) ? "flatpak" : ""
+        printf "%s\t%s\t%s\t%s\n", pkg, display, summary, alt
+      }
+    '
+else
+  appstream_map |
+    awk -F'\t' "$NORMALISE"'
+      { if ($1 != "") print normalise($1); if ($2 != "") print normalise($2); if ($3 != "") print normalise($3) }
+    ' | grep -v '^$' | sort -u >"$keys_file"
+
+  flathub_catalogue |
+    awk -F'\t' -v keyfile="$keys_file" "$NORMALISE"'
+      BEGIN { while ((getline line < keyfile) > 0) seen[line] = 1 }
+      $1 != "" {
+        app = $1; name = ($2 == "" ? $1 : $2); summary = $3
+        alt = (normalise(app) in seen || normalise(name) in seen) ? "dnf" : ""
+        printf "%s\t%s\t%s\t%s\n", app, name, summary, alt
+      }
+    '
+fi

@@ -1,0 +1,18 @@
+#!/bin/bash
+
+# omarchy:summary=Returns true if all of the named Flatpak applications are installed (or false if any are missing).
+# omarchy:group=flatpak
+# omarchy:args=<app-ids...>
+
+# Parallel to omarchy-pkg-present rather than folded into it. A Flatpak app ID
+# and an RPM name are different namespaces, and a single command answering both
+# would make "is X installed" ambiguous exactly where it matters -- deciding
+# whether a menu entry offers to install or to remove.
+
+omarchy-cmd-present flatpak || exit 1
+
+for app in "$@"; do
+  flatpak info "$app" >/dev/null 2>&1 || exit 1
+done
+
+exit 0

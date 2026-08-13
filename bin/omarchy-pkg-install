@@ -1,11 +1,28 @@
 #!/bin/bash
 
-# omarchy:summary=Show a fuzzy-finder TUI for picking new Arch and OPR packages to install.
+# omarchy:summary=Show a fuzzy-finder TUI for picking new Fedora and COPR packages to install.
 # omarchy:requires-sudo=true
+
+# Fedora translation of upstream's pacman picker. Same fzf UX -- same keys, same
+# preview window, same colours -- backed by dnf, which covers the pinned COPRs
+# too because they are ordinary repositories.
+#
+# The list comes from omarchy-pkg-search-index rather than a bare `dnf
+# repoquery` so rows carry a display name and a marker when the same application
+# is also on Flathub. The marker warns; it never blocks. See runtime-audit.md.
+
+index=$(omarchy-pkg-search-index dnf)
+
+if [[ -z $index ]]; then
+  echo "No packages found. Is dnf's repository metadata available?" >&2
+  exit 1
+fi
 
 fzf_args=(
   --multi
-  --preview 'pacman -Sii {1}'
+  --delimiter '\t'
+  --with-nth '1,2'
+  --preview 'dnf -q info {1}'
   --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
   --preview-label-pos='bottom'
   --preview-window 'down:65%:wrap'
@@ -15,12 +32,36 @@ fzf_args=(
   --color 'pointer:green,marker:green'
 )
 
-pkg_names=$(pacman -Slq | fzf "${fzf_args[@]}")
+selection=$(
+  awk -F'\t' '
+    {
+      label = ($2 == "" || $2 == $1) ? $3 : $2 " — " $3
+      if ($4 != "") label = label "  [also on Flathub]"
+      printf "%s\t%s\n", $1, label
+    }
+  ' <<<"$index" | fzf "${fzf_args[@]}"
+)
 
-if [[ -n $pkg_names ]]; then
-  source omarchy-sudo-keepalive
+[[ -n $selection ]] || exit 0
 
-  # Convert newline-separated selections to space-separated for pacman
-  echo "$pkg_names" | tr '\n' ' ' | xargs sudo pacman -S --noconfirm
-  omarchy-show-done
+mapfile -t pkg_names < <(cut -f1 <<<"$selection")
+
+# Warn, then proceed. A cross-source duplicate is worth knowing about -- the two
+# builds sandbox, theme and update differently -- but it is not an error, and
+# picking one deliberately is the normal case.
+duplicates=()
+for pkg in "${pkg_names[@]}"; do
+  awk -F'\t' -v want="$pkg" '$1 == want && $4 != "" { print $1; exit }' <<<"$index" |
+    grep -q . && duplicates+=("$pkg")
+done
+
+if (( ${#duplicates[@]} )); then
+  echo -e "\e[33mAlso available on Flathub: ${duplicates[*]}\e[0m"
+  echo -e "\e[33mInstalling the Fedora package. Scripts invoke commands by name, and Flatpaks are not on PATH.\e[0m"
+  echo
 fi
+
+source omarchy-sudo-keepalive
+
+sudo dnf -y install "${pkg_names[@]}"
+omarchy-show-done

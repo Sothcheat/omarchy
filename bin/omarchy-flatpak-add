@@ -1,0 +1,37 @@
+#!/bin/bash
+
+# omarchy:summary=Install the named Flatpak applications from Flathub if they're missing.
+# omarchy:group=flatpak
+# omarchy:args=<app-ids...>
+# omarchy:requires-sudo=true
+
+# The install counterpart of omarchy-flatpak-drop, and the Flathub parallel to
+# omarchy-pkg-add. Installs are --system so every user on the box sees the app,
+# which is what install/fedora/flatpak.sh already does for the two applications
+# this port migrated off RPM.
+
+(($#)) || exit 0
+
+if omarchy-cmd-missing flatpak; then
+  echo -e "\033[31mError: flatpak is not installed\033[0m" >&2
+  exit 1
+fi
+
+sudo_prefix=(sudo)
+((EUID == 0)) && sudo_prefix=()
+
+for app in "$@"; do
+  flatpak info "$app" >/dev/null 2>&1 && continue
+  "${sudo_prefix[@]}" flatpak install --system --noninteractive --assumeyes flathub "$app" || exit 1
+done
+
+for app in "$@"; do
+  # Secondary check, mirroring omarchy-pkg-add: a noninteractive install can
+  # report success for a ref it silently skipped.
+  if ! flatpak info "$app" >/dev/null 2>&1; then
+    echo -e "\033[31mError: Flatpak '$app' did not install\033[0m" >&2
+    exit 1
+  fi
+done
+
+exit 0

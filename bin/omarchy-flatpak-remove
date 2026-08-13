@@ -1,0 +1,48 @@
+#!/bin/bash
+
+# omarchy:summary=Show a fuzzy-finder TUI for picking installed Flatpak applications to remove.
+# omarchy:group=flatpak
+# omarchy:requires-sudo=true
+
+# The uninstall counterpart of omarchy-flatpak-install, and the Flathub parallel
+# to omarchy-pkg-remove. Rows display the human-readable name; the removal keys
+# on the application ID.
+
+if omarchy-cmd-missing flatpak; then
+  echo "flatpak is not installed." >&2
+  exit 1
+fi
+
+installed=$(flatpak list --app --columns=application,name 2>/dev/null)
+
+if [[ -z $installed ]]; then
+  echo "No Flatpak applications are installed."
+  exit 0
+fi
+
+fzf_args=(
+  --multi
+  --delimiter '\t'
+  --with-nth '2'
+  --preview 'flatpak info {1}'
+  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --color 'pointer:red,marker:red'
+)
+
+selection=$(
+  awk -F'\t' '{ printf "%s\t%s\n", $1, ($2 == "" ? $1 : $2) }' <<<"$installed" | fzf "${fzf_args[@]}"
+)
+
+[[ -n $selection ]] || exit 0
+
+mapfile -t app_ids < <(cut -f1 <<<"$selection")
+
+source omarchy-sudo-keepalive
+
+omarchy-flatpak-drop "${app_ids[@]}"
+omarchy-show-done

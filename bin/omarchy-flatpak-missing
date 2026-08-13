@@ -1,0 +1,15 @@
+#!/bin/bash
+
+# omarchy:summary=Returns true if any of the named Flatpak applications are missing (or false if they're all there).
+# omarchy:group=flatpak
+# omarchy:args=<app-ids...>
+
+omarchy-cmd-missing flatpak && exit 0
+
+for app in "$@"; do
+  if ! flatpak info "$app" >/dev/null 2>&1; then
+    exit 0
+  fi
+done
+
+exit 1

@@ -1,7 +1,6 @@
 #!/bin/bash
 
 # omarchy:summary=Report upstream PKGBUILD install-map changes that install/fedora/system-files.sh has not transcribed
-# omarchy:group=pkg
 # omarchy:examples=omarchy pkgbuild drift | omarchy pkgbuild drift --refresh
 
 # install/fedora/system-files.sh deploys the state Arch's omarchy and

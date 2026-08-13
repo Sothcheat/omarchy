@@ -1,0 +1,88 @@
+#!/bin/bash
+
+# omarchy:summary=Show a fuzzy-finder TUI for picking GUI applications to install from Flathub.
+# omarchy:group=flatpak
+# omarchy:requires-sudo=true
+
+# Takes the menu slot upstream's AUR picker holds. The AUR has no Fedora
+# counterpart, but Flathub covers the same ground the AUR covers on Arch:
+# desktop applications the distribution does not package, or packages at a
+# newer version than the distribution ships.
+#
+# Rows display the human-readable name; what gets installed is the reverse-DNS
+# application ID, which is what `flatpak install` takes and what every
+# omarchy-flatpak-* command keys on.
+
+if omarchy-cmd-missing flatpak; then
+  echo "flatpak is not installed." >&2
+  exit 1
+fi
+
+if ! flatpak remotes --columns=name 2>/dev/null | grep -qx flathub; then
+  echo "The flathub remote is not configured. Add it with:" >&2
+  echo "  flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo" >&2
+  exit 1
+fi
+
+index=$(omarchy-pkg-search-index flatpak)
+
+# Cold start: the remote exists but its appstream metadata has never been
+# synced, so there is nothing to search. That is not the same answer as "no
+# such application", and reporting it as an empty list would send you looking
+# for the wrong problem.
+if [[ -z $index ]]; then
+  echo -e "\e[33mFlathub is configured but its application metadata has not synced yet.\e[0m" >&2
+  echo "Syncing now (this happens once)..." >&2
+  sudo flatpak update --appstream --noninteractive >/dev/null 2>&1 || true
+  index=$(omarchy-pkg-search-index flatpak)
+fi
+
+if [[ -z $index ]]; then
+  echo "Still no applications listed from flathub. Check network access to dl.flathub.org." >&2
+  exit 1
+fi
+
+fzf_args=(
+  --multi
+  --delimiter '\t'
+  --with-nth '2'
+  --preview 'flatpak remote-info flathub {1}'
+  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --color 'pointer:green,marker:green'
+)
+
+selection=$(
+  awk -F'\t' '
+    {
+      label = ($3 == "") ? $2 : $2 " — " $3
+      if ($4 != "") label = label "  [also a Fedora package]"
+      printf "%s\t%s\n", $1, label
+    }
+  ' <<<"$index" | fzf "${fzf_args[@]}"
+)
+
+[[ -n $selection ]] || exit 0
+
+mapfile -t app_ids < <(cut -f1 <<<"$selection")
+
+duplicates=()
+for app in "${app_ids[@]}"; do
+  awk -F'\t' -v want="$app" '$1 == want && $4 != "" { print $1; exit }' <<<"$index" |
+    grep -q . && duplicates+=("$app")
+done
+
+if (( ${#duplicates[@]} )); then
+  echo -e "\e[33mAlso packaged by Fedora: ${duplicates[*]}\e[0m"
+  echo -e "\e[33mInstalling the Flatpak. Note it will not be on PATH, so anything that invokes it by name will not find it.\e[0m"
+  echo
+fi
+
+source omarchy-sudo-keepalive
+
+omarchy-flatpak-add "${app_ids[@]}"
+omarchy-show-done
