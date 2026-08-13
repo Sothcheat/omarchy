@@ -144,6 +144,12 @@ does, and each was a real blocker here:
 - **SDDM's `state.conf`** is created by the ISO. Without it the greeter has no username
   and every login fails.
 - **File modes** come from the PKGBUILD's `install -Dm755`, not from git.
+- **Arch bundles what Fedora splits.** `tar` is in `base`; `script` is in `util-linux`;
+  `JSON::PP` is in `perl`; `xkbcli` is in `libxkbcommon`. Upstream never installs any of
+  them, so none appears in a manifest on any distro — and each one broke something here
+  before it was found. `omarchy update` exited 127 for want of `script`; SUPER+K opened
+  nothing for want of `JSON::PP`. **No drift guard can catch this class**, because the
+  package is missing from upstream's manifest too.
 - **Ordering:** Arch's ISO creates the user *after* installing packages; a Fedora kickstart
   creates it first, which made every fresh login report dozens of pending migrations.
 
