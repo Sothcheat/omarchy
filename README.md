@@ -27,12 +27,16 @@ These are hard requirements, not recommendations.
 ## Install
 
 ```bash
+sudo dnf install -y git
 git clone https://github.com/Sothcheat/omarchy.git
 cd omarchy
 ./install.sh
 ```
 
-One command, unattended, no prompts. Expect **10–35 minutes**, almost entirely package
+The first line is not optional: a `@core` Fedora 44 install does not ship `git`, so the
+clone fails without it. Nothing else needs installing by hand.
+
+The install itself is one command, unattended, no prompts. Expect **10–35 minutes**, almost entirely package
 downloads — the spread is mirror speed, not the script.
 
 Then reboot. SDDM presents a graphical login with the Omarchy session preselected.
@@ -57,6 +61,13 @@ and **resumable** (a failed or killed run re-runs safely; completed steps are sk
 - **Graphical login** — SDDM with the Omarchy greeter theme, verified across three boots.
 - **Lock screen** — authenticates against a PAM stack written for Fedora.
 - **Flatpak** — Flathub is added; LocalSend and Moonlight install from it.
+- **`omarchy update`** — `dnf upgrade` plus Flathub, with orphan review and the
+  reboot/restart prompts. Same command and flags as upstream.
+- **Install and Remove menus** — the Package tab is dnf (COPRs included, so it covers CLI
+  tools); the Flatpak tab searches and installs from Flathub. Both have matching uninstall
+  paths. Cross-source duplicates are marked at search time and warn before installing.
+- **Browsers** — Chrome, Edge, Brave, Brave Origin, Firefox and Zen all install from
+  Fedora-native sources (the vendors' own RPM repos, and a pinned COPR for Zen).
 - **Two drift guards** — `omarchy-pkg-drift` and `omarchy-pkgbuild-drift`, which report
   when upstream changes something this port has hand-translated. Run both after any merge
   from upstream.
@@ -90,8 +101,17 @@ Also not working or not proven:
 - **Five packages are deliberately not installed** — `expac`, `pacman-contrib`, `yay`,
   `kernel-modules-hook`, `gnome-themes-extra`. Four are pacman-ecosystem tools that cannot
   exist without libalpm; the fifth is a GTK2 theme Fedora dropped. The installer prints
-  each one's reason and its user-visible effect. Consequences: `omarchy-debug` omits its
-  package listing, and `omarchy-update-available` always reports no updates.
+  each one's reason and its user-visible effect. Neither of the two consequences that used
+  to follow still applies: `omarchy-debug` lists packages via `rpm -qa`, and
+  `omarchy-update-available` reports dnf's upgrade set plus Flathub.
+- **The Install > Services and Install > Gaming entries do not work.** They ask dnf for
+  Arch package names (`nordvpn-bin`, `once-bin`, `heroic-games-launcher-bin`, `spotify`
+  and others) and fail with `no match for argument`. Each needs its own Fedora source
+  decided. The full list is in the port notes. Browsers are the exception — those are
+  ported.
+- **Release channels are gone.** Update > Channel is hidden. Upstream's stable/rc/edge/dev
+  are pacman repositories on Omarchy's mirrors; this port installs from Fedora plus two
+  pinned COPRs, which have no channel dimension.
 
 ## Known issues
 
