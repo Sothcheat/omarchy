@@ -1,9 +1,35 @@
 #!/bin/bash
 
-# omarchy:summary=Install Emacs with Omarchy theme and font integration via the omarchy-emacs AUR package
+# omarchy:summary=Install Emacs
 
 echo "Installing Emacs..."
-omarchy-pkg-aur-add omarchy-emacs && omarchy-install-emacs
+
+# Fedora redesign, and a partial one -- stated plainly rather than hidden.
+#
+# Upstream installs the AUR package `omarchy-emacs`, which is not Emacs: it is
+# Emacs plus Omarchy's own configuration layer, and it also *provides* the
+# `omarchy-install-emacs` command that upstream calls on the next line. That
+# command exists in no Omarchy repository, this fork's or upstream's -- it
+# arrives with the AUR package.
+#
+# Fedora packages Emacs itself, so the editor installs. The Omarchy
+# configuration layer has no Fedora path: there is no RPM, no Flathub build, and
+# no public source repository for it (omacom-io/omarchy-emacs returns 404), so
+# there is nothing to translate or vendor.
+#
+# The result is a working Emacs without Omarchy's theme and font integration.
+# See fork-additions.md.
+
+omarchy-pkg-add emacs || exit 1
+
+if omarchy-cmd-present omarchy-install-emacs; then
+  omarchy-install-emacs
+else
+  echo
+  echo -e "\e[33mEmacs installed without Omarchy's theme and font integration.\e[0m"
+  echo "That layer ships inside Arch's omarchy-emacs package, which has no Fedora"
+  echo "equivalent and no public source. Emacs itself works normally."
+fi
 
 # emacsclient opens a frame on the running daemon, not a second Emacs
 setsid uwsm-app -- gtk-launch emacsclient >/dev/null 2>&1 &
