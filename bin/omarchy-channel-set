@@ -1,99 +1,30 @@
 #!/bin/bash
 
-# omarchy:summary=Set the Omarchy package channel.
+# omarchy:summary=Not applicable on Fedora; release channels are an Arch package-repo feature
 # omarchy:args=<stable|rc|edge|dev>
 # omarchy:requires-sudo=true
 
-set -euo pipefail
+# Upstream repoints /etc/pacman.conf and /etc/pacman.d/mirrorlist at the chosen
+# Omarchy mirror, then reinstalls the omarchy packages from it. Every part of
+# that is pacman-specific: the channels are pacman repositories, and there are
+# no omarchy RPMs to reinstall.
+#
+# Reached only if something calls it directly -- the menu entries are hidden by
+# omarchy-channel-supported. It refuses loudly rather than doing nothing, so a
+# caller is not left believing the channel changed.
 
-usage() { echo "Usage: omarchy-channel-set [stable|rc|edge|dev]"; }
-fail() { echo "Error: $*" >&2; exit 1; }
+cat >&2 <<'MESSAGE'
+Omarchy release channels are not available on this Fedora port.
 
-confirm_dev() {
-  cat <<'WARNING'
+Channels (stable / rc / edge / dev) select between package repositories on
+Omarchy's own mirrors, which serve pacman repodata. This system installs from
+Fedora plus two pinned COPRs, and its Omarchy tree is deployed from a git
+checkout rather than from a package, so there is nothing to switch.
 
-The dev channel links Omarchy directly to a checkout of the source in ~/omarchy.
-It's exclusively intended for developers working on Omarchy itself.
+  omarchy-channel-current reports: fedora
 
-WARNING
+To move this machine to a different Omarchy revision, update the checkout this
+port was installed from and re-run its install.sh.
+MESSAGE
 
-  gum confirm --default=false "Switch to dev channel?"
-}
-
-validate_dev_checkout() {
-  local checkout="$1"
-
-  if [[ -e $checkout && ! -d $checkout/.git ]]; then
-    fail "$checkout already exists and is not a git checkout."
-  fi
-
-  if [[ -d $checkout/.git && ( ! -d $checkout/bin || ! -d $checkout/default || ! -d $checkout/shell ) ]]; then
-    fail "$checkout is a git checkout, but it does not look like Omarchy."
-  fi
-}
-
-link_dev_checkout() {
-  local checkout="$1"
-  [[ -d $checkout/.git ]] || git clone https://github.com/basecamp/omarchy.git "$checkout"
-
-  omarchy-dev-link "$checkout" --no-reboot
-}
-
-(( $# > 0 )) || { usage; exit 1; }
-
-dev_checkout=""
-channel="$1"
-leaving_dev=0
-
-case "$channel" in
-  stable)
-    pacman_channel=stable
-    packages=(omarchy omarchy-settings)
-    ;;
-  rc)
-    pacman_channel=rc
-    packages=(omarchy omarchy-settings)
-    ;;
-  edge)
-    pacman_channel=edge
-    packages=(omarchy-dev omarchy-settings-dev)
-    ;;
-  dev)
-    confirm_dev || { echo "Cancelled."; exit 0; }
-    dev_checkout="$HOME/omarchy"
-    validate_dev_checkout "$dev_checkout"
-    pacman_channel=edge
-    packages=(omarchy-dev omarchy-settings-dev)
-    ;;
-  *)
-    echo "Unknown channel: $channel" >&2
-    usage >&2
-    exit 1
-    ;;
-esac
-
-if [[ -z $dev_checkout && $OMARCHY_PATH != "/usr/share/omarchy" ]]; then
-  leaving_dev=1
-fi
-
-if [[ -n $dev_checkout ]]; then
-  link_dev_checkout "$dev_checkout"
-  export OMARCHY_PATH="$dev_checkout"
-  export PATH="$OMARCHY_PATH/bin:$PATH"
-  omarchy-state set reboot-required
-fi
-
-omarchy-refresh-pacman "$pacman_channel"
-# --ask 4 accepts omarchy <-> omarchy-dev replacement prompts without file overwrites.
-sudo env OMARCHY_UPDATE_PACMAN=1 pacman -S --needed --noconfirm --ask 4 "${packages[@]}"
-
-if [[ -z $dev_checkout ]]; then
-  omarchy-dev-unlink --no-reboot
-  export OMARCHY_PATH=/usr/share/omarchy
-
-  if (( leaving_dev )); then
-    omarchy-state set reboot-required
-  fi
-fi
-
-omarchy-update -y
+exit 1

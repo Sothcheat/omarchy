@@ -1,0 +1,17 @@
+#!/bin/bash
+
+# omarchy:summary=Returns true if this system has Omarchy release channels.
+# omarchy:group=channel
+# omarchy:hidden=true
+
+# Fedora addition. Upstream's release channels -- stable, rc, edge, dev -- are
+# pacman repositories on Omarchy's own mirrors, selected by rewriting
+# /etc/pacman.conf and /etc/pacman.d/mirrorlist. This port's package sources are
+# Fedora plus two pinned COPRs, which have no channel dimension at all, so there
+# is nothing for the Channel submenu to switch between.
+#
+# The four menu entries guard on this rather than being deleted, so an upstream
+# change to that block still merges cleanly and the divergence stays one word
+# per line. See fork-additions.md.
+
+exit 1
