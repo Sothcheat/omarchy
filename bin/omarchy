@@ -388,32 +388,12 @@ resolve_direct_route() {
   return 1
 }
 
-# Fedora-port addition. Records one line per invocation when
-# OMARCHY_LOG_COMMANDS is set, for the usage measurement described in
-# logging-run.md. Off by default: upstream behaviour with the variable unset is
-# a single string test and nothing else.
-#
-# Deliberately cheap and deliberately unable to fail. The timestamp uses bash's
-# printf %(...)T builtin so nothing forks, the whole block is wrapped so an
-# unwritable log cannot emit a message, and no exit status escapes -- the
-# command runs whatever happens here.
-#
-# This covers `omarchy <group> <command>`, which execs an absolute path and so
-# never passes through the PATH shim. bin/omarchy-log-shim covers the direct
-# invocations that keybinds and menu actions use. The two are mutually
-# exclusive, so an invocation is counted once.
-log_invocation() {
-  [[ -n ${OMARCHY_LOG_COMMANDS:-} ]] || return 0
-
-  {
-    local now=""
-    printf -v now '%(%Y-%m-%dT%H:%M:%S%z)T' -1
-    printf '%s\t%s\t%s\n' "$now" "$1" "cli" \
-      >>"${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/command-log"
-  } 2>/dev/null || true
-
-  return 0
-}
+# Fedora-port note: there is deliberately no invocation logging here, though
+# this is where a filename gets resolved and the obvious place for it.
+# omarchy-log-shim covers this path already -- the dispatcher execs
+# $OMARCHY_BIN_DIR/<name>, which is /usr/share/omarchy/bin and is exactly the
+# directory the shim replaces -- so a hook here would count every dispatched
+# command twice. See logging-run.md.
 
 sorted_keys() {
   local include_all="$1"
@@ -994,7 +974,6 @@ dispatch_fast_or_help() {
       fi
     fi
 
-    log_invocation "$DIRECT_RESOLVED_BINARY"
     exec "$binary_path" "${remaining[@]}"
   fi
 
@@ -1049,7 +1028,6 @@ dispatch_or_help() {
       return 0
     fi
 
-    log_invocation "${COMMAND_BINARY[$key]}"
     exec "$binary_path" "${remaining[@]}"
   fi
 

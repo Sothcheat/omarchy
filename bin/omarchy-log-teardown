@@ -6,14 +6,16 @@
 # omarchy:requires-sudo=true
 
 # The exact inverse of omarchy-log-setup. Every shimmed entry is restored from
-# /usr/share/omarchy/bin, which is where the real program has been all along, so
-# this needs no backup and cannot restore a stale version.
+# /usr/bin, which is where the real program has been all along, so this needs no
+# backup and cannot restore a stale version. `./install.sh --force` also
+# restores the directory wholesale, if this is ever not enough.
 #
 # Leaves the log file alone: the recording is the point of having done this.
 
 set -euo pipefail
 
-real_dir="/usr/share/omarchy/bin"
+real_dir="/usr/bin"
+shim_dir="/usr/share/omarchy/bin"
 shim="/usr/bin/omarchy-log-shim"
 
 sudo_prefix=(sudo)
@@ -22,7 +24,7 @@ sudo_prefix=(sudo)
 restored=0
 missing=0
 
-for target in /usr/bin/omarchy-*; do
+for target in "$shim_dir"/omarchy-*; do
   [[ -L $target ]] || continue
   [[ $(readlink -f "$target") == "$(readlink -f "$shim")" ]] || continue
 
